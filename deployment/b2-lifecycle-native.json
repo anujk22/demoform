@@ -1,0 +1,8 @@
+[
+  {
+    "daysFromUploadingToHiding": 7,
+    "daysFromHidingToDeleting": 1,
+    "daysFromStartingToCancelingUnfinishedLargeFiles": 1,
+    "fileNamePrefix": "rejected/"
+  }
+]

@@ -1,0 +1,18 @@
+[Unit]
+Description=Demoform no-domain Cloudflare Quick Tunnel
+After=network-online.target demoform.service
+Wants=network-online.target
+Requires=demoform.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

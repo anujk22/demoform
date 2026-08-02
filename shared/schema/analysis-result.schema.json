@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://demoform.local/schema/analysis-result.schema.json",
+  "title": "Demoform analysis result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "voice_style", "scenes"],
+  "properties": {
+    "title": {"type": "string", "minLength": 1, "maxLength": 160},
+    "voice_style": {"type": "string", "minLength": 1, "maxLength": 100},
+    "scenes": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 11,
+      "items": {"$ref": "#/$defs/sceneProposal"},
+      "allOf": [
+        {
+          "contains": {"properties": {"kind": {"const": "intro"}}, "required": ["kind"]},
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {"properties": {"kind": {"const": "outro"}}, "required": ["kind"]},
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {"properties": {"kind": {"const": "broll"}}, "required": ["kind"]},
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {"properties": {"kind": {"const": "footage"}}, "required": ["kind"]},
+          "minContains": 3,
+          "maxContains": 8
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "sceneProposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scene_id", "order", "kind", "title", "script", "target_duration_s", "visual_prompt"],
+      "properties": {
+        "scene_id": {"type": "string", "pattern": "^s[0-9A-Za-z_-]+$"},
+        "order": {"type": "integer", "minimum": 1},
+        "kind": {"enum": ["intro", "footage", "broll", "outro"]},
+        "title": {"type": "string", "minLength": 1, "maxLength": 120},
+        "script": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "target_duration_s": {"type": "number", "minimum": 3, "maximum": 20},
+        "recording_in_s": {"type": "number", "minimum": 0, "multipleOf": 0.5},
+        "recording_out_s": {"type": "number", "exclusiveMinimum": 0, "multipleOf": 0.5},
+        "visual_prompt": {"type": "string", "minLength": 1, "maxLength": 4000},
+        "background_enabled": {"type": "boolean", "default": true}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "footage"}}, "required": ["kind"]},
+          "then": {"required": ["recording_in_s", "recording_out_s", "background_enabled"]}
+        }
+      ]
+    }
+  }
+}

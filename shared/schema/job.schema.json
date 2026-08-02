@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://demoform.local/schema/job.schema.json",
+  "title": "Demoform persisted worker job",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "job_id",
+    "project_id",
+    "scene_id",
+    "kind",
+    "state",
+    "payload",
+    "progress",
+    "attempts",
+    "max_attempts",
+    "lease_owner",
+    "lease_expires_at",
+    "error",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "job_id": {"type": "string", "minLength": 1, "maxLength": 80},
+    "project_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{22}$"},
+    "scene_id": {"type": ["string", "null"], "maxLength": 80},
+    "kind": {
+      "enum": [
+        "analyze",
+        "generate_project",
+        "regenerate",
+        "comment_apply",
+        "render_segment",
+        "export"
+      ]
+    },
+    "state": {"enum": ["queued", "leased", "succeeded", "failed"]},
+    "payload": {"type": "object"},
+    "progress": {"type": "object"},
+    "attempts": {"type": "integer", "minimum": 0},
+    "max_attempts": {"type": "integer", "minimum": 1, "maximum": 3},
+    "lease_owner": {"type": ["string", "null"], "maxLength": 200},
+    "lease_expires_at": {"type": ["string", "null"], "format": "date-time"},
+    "error": {"type": ["string", "null"], "maxLength": 4000},
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"state": {"const": "leased"}}, "required": ["state"]},
+      "then": {"required": ["lease_owner", "lease_expires_at"]}
+    },
+    {
+      "if": {"properties": {"state": {"enum": ["queued", "succeeded", "failed"]}}, "required": ["state"]},
+      "then": {
+        "properties": {
+          "lease_owner": {"type": "null"},
+          "lease_expires_at": {"type": "null"}
+        }
+      }
+    }
+  ]
+}

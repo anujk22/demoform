@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://demoform.local/schema/provider-attempt.schema.json",
+  "title": "Demoform persisted provider attempt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "attempt_id",
+    "job_id",
+    "project_id",
+    "scene_id",
+    "track",
+    "provider",
+    "model",
+    "status",
+    "estimated_cost_usd",
+    "reported_cost_usd",
+    "free_quota_confirmed",
+    "cache_reuse",
+    "detail",
+    "created_at"
+  ],
+  "properties": {
+    "attempt_id": {"type": "string", "minLength": 1, "maxLength": 80},
+    "job_id": {"type": ["string", "null"], "maxLength": 80},
+    "project_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{22}$"},
+    "scene_id": {"type": ["string", "null"], "maxLength": 80},
+    "track": {"enum": ["audio", "visual", "background", "analysis", "evaluation", "comment_router"]},
+    "provider": {"type": "string", "minLength": 1, "maxLength": 100},
+    "model": {"type": ["string", "null"], "maxLength": 200},
+    "status": {"enum": ["started", "succeeded", "provider_error", "eval_rejected", "spend_blocked", "cache_hit"]},
+    "estimated_cost_usd": {"type": ["number", "null"], "minimum": 0},
+    "reported_cost_usd": {"type": ["number", "null"], "minimum": 0},
+    "free_quota_confirmed": {"type": "boolean"},
+    "cache_reuse": {"type": "boolean"},
+    "detail": {"type": ["string", "null"], "maxLength": 4000},
+    "created_at": {"type": "string", "format": "date-time"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"cache_reuse": {"const": true}}, "required": ["cache_reuse"]},
+      "then": {
+        "properties": {
+          "status": {"const": "cache_hit"},
+          "reported_cost_usd": {"enum": [0, null]}
+        }
+      }
+    }
+  ]
+}

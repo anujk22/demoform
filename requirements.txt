@@ -1,0 +1,15 @@
+boto3>=1.35,<2
+fastapi>=0.116,<1
+genblaze-core>=0.3.2
+genblaze-s3>=0.3.2
+genblaze-openai>=0.3.2
+genblaze-nvidia>=0.3.2
+genblaze-replicate>=0.3.2
+genblaze-elevenlabs>=0.3.2
+genblaze-luma>=0.3.2
+httpx>=0.28,<1
+opencv-python-headless>=4.12,<5
+Pillow>=11.3,<12
+pydantic-settings>=2.10,<3
+python-multipart>=0.0.20,<1
+uvicorn[standard]>=0.35,<1

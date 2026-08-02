@@ -1,0 +1,15 @@
+{
+  "CORSRules": [
+    {
+      "ID": "demoform-browser-media",
+      "AllowedOrigins": [
+        "http://localhost:8080",
+        "https://REPLACE_WITH_DEPLOYED_HOST"
+      ],
+      "AllowedMethods": ["GET", "HEAD", "PUT"],
+      "AllowedHeaders": ["content-type", "x-amz-*"],
+      "ExposeHeaders": ["etag", "content-length", "content-type"],
+      "MaxAgeSeconds": 3600
+    }
+  ]
+}

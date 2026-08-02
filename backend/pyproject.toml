@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "demoform-backend"
+version = "0.1.0"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "boto3>=1.35,<2",
+  "fastapi>=0.116,<1",
+  "genblaze-core>=0.3.2",
+  "genblaze-s3>=0.3.2",
+  "genblaze-openai>=0.3.2",
+  "genblaze-nvidia>=0.3.2",
+  "genblaze-replicate>=0.3.2",
+  "genblaze-elevenlabs>=0.3.2",
+  "genblaze-luma>=0.3.2",
+  "httpx>=0.28,<1",
+  "opencv-python-headless>=4.12,<5",
+  "Pillow>=11.3,<12",
+  "pydantic-settings>=2.10,<3",
+  "python-multipart>=0.0.20,<1",
+  "uvicorn[standard]>=0.35,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+  "mypy>=1.17,<2",
+  "boto3-stubs[s3]>=1.40,<2",
+  "jsonschema>=4.25,<5",
+  "pytest>=8.4,<9",
+  "pytest-cov>=6.2,<7",
+  "ruff>=0.12,<1",
+]
+
+[project.scripts]
+demoform-api = "app.main:run"
+demoform-worker = "app.worker:run"
+demoform-preflight = "app.preflight:main"
+demoform-seed = "app.seed:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "B008"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+plugins = ["pydantic.mypy"]

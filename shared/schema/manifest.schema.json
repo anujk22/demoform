@@ -1,0 +1,360 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://demoform.local/schema/manifest.schema.json",
+  "title": "Demoform project manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "revision",
+    "project_id",
+    "title",
+    "created_at",
+    "updated_at",
+    "source",
+    "prompt",
+    "footage_notes",
+    "generation_frozen",
+    "settings",
+    "scenes",
+    "final_renders"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "revision": {"type": "integer", "minimum": 0},
+    "project_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{22}$"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 160},
+    "created_at": {"$ref": "#/$defs/timestamp"},
+    "updated_at": {"$ref": "#/$defs/timestamp"},
+    "source": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/source"}]},
+    "prompt": {"type": "string", "maxLength": 10000},
+    "footage_notes": {"type": "string", "maxLength": 10000},
+    "generation_frozen": {"type": "boolean"},
+    "settings": {"$ref": "#/$defs/settings"},
+    "scenes": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/scene"}
+    },
+    "final_renders": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/finalRender"}
+    },
+    "demo_seed": {
+      "oneOf": [
+        {"type": "null"},
+        {"$ref": "#/$defs/demoSeed"}
+      ],
+      "default": null
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {"generation_frozen": {"const": true}},
+        "required": ["generation_frozen"]
+      },
+      "then": {
+        "properties": {
+          "source": {"$ref": "#/$defs/source"},
+          "prompt": {"type": "string", "minLength": 1},
+          "scenes": {
+            "minItems": 6,
+            "allOf": [
+              {
+                "contains": {"properties": {"kind": {"const": "intro"}, "deleted": {"const": false}}, "required": ["kind", "deleted"]},
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {"properties": {"kind": {"const": "outro"}, "deleted": {"const": false}}, "required": ["kind", "deleted"]},
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {"properties": {"kind": {"const": "broll"}}, "required": ["kind"]},
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "kind": {"const": "footage"},
+                    "visual_source": {"const": "recording"}
+                  },
+                  "required": ["kind", "visual_source"]
+                },
+                "minContains": 3,
+                "maxContains": 8
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "timestamp": {"type": "string", "format": "date-time"},
+    "b2Key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^(?!/)(?!.*\\.\\.)[^\\u0000]+$"
+    },
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["b2_key", "duration_s", "width", "height", "fps", "content_sha256"],
+      "properties": {
+        "b2_key": {"$ref": "#/$defs/b2Key"},
+        "duration_s": {"type": "number", "exclusiveMinimum": 0, "maximum": 600},
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1},
+        "fps": {"type": "number", "exclusiveMinimum": 0},
+        "content_sha256": {"$ref": "#/$defs/sha256"},
+        "original_filename": {"type": ["string", "null"], "minLength": 1, "maxLength": 255},
+        "development_fixture": {"type": "boolean", "default": false}
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["aspect", "music", "transition"],
+      "properties": {
+        "aspect": {"const": "16:9"},
+        "music": {"type": "boolean"},
+        "transition": {"enum": ["crossfade", "cut"]}
+      }
+    },
+    "provenanceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manifest_b2_key",
+        "manifest_sha256",
+        "canonical_hash",
+        "pipeline_run_id",
+        "step_id"
+      ],
+      "properties": {
+        "manifest_b2_key": {"$ref": "#/$defs/b2Key"},
+        "manifest_sha256": {"$ref": "#/$defs/sha256"},
+        "canonical_hash": {"$ref": "#/$defs/sha256"},
+        "native_manifest_uri": {"type": ["string", "null"]},
+        "pipeline_run_id": {"type": "string", "minLength": 1, "maxLength": 200},
+        "step_id": {"type": "string", "minLength": 1, "maxLength": 200},
+        "parent_run_id": {"type": ["string", "null"], "maxLength": 200}
+      }
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amount_usd", "source"],
+      "properties": {
+        "amount_usd": {"type": "number", "minimum": 0},
+        "source": {"enum": ["provider_reported", "estimated", "free_quota", "unknown"]}
+      }
+    },
+    "eval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["score", "reasons", "evaluator_provenance"],
+      "properties": {
+        "score": {"type": "integer", "minimum": 0, "maximum": 100},
+        "reasons": {"type": "array", "items": {"type": "string", "maxLength": 1000}},
+        "evaluator_provenance": {"$ref": "#/$defs/provenanceRef"}
+      }
+    },
+    "assetVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "b2_key",
+        "content_sha256",
+        "provenance",
+        "provider",
+        "model",
+        "status",
+        "created_at",
+        "cost"
+      ],
+      "properties": {
+        "v": {"type": "integer", "minimum": 1},
+        "b2_key": {"$ref": "#/$defs/b2Key"},
+        "content_sha256": {"$ref": "#/$defs/sha256"},
+        "provenance": {"$ref": "#/$defs/provenanceRef"},
+        "provider": {"type": "string", "minLength": 1, "maxLength": 100},
+        "model": {"type": "string", "minLength": 1, "maxLength": 200},
+        "prompt_hash": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+        "status": {"enum": ["accepted", "rejected", "accepted_low_confidence"]},
+        "created_at": {"$ref": "#/$defs/timestamp"},
+        "duration_s": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "voice": {"type": ["string", "null"], "minLength": 1, "maxLength": 100},
+        "eval": {"oneOf": [{"$ref": "#/$defs/eval"}, {"type": "null"}]},
+        "cost": {"$ref": "#/$defs/cost"}
+      }
+    },
+    "versionedTrack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["active_version", "versions"],
+      "properties": {
+        "active_version": {"type": ["integer", "null"], "minimum": 1},
+        "versions": {"type": "array", "items": {"$ref": "#/$defs/assetVersion"}}
+      }
+    },
+    "background": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "active_version", "versions"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "active_version": {"type": ["integer", "null"], "minimum": 1},
+        "versions": {"type": "array", "items": {"$ref": "#/$defs/assetVersion"}}
+      }
+    },
+    "trim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["in_s", "out_s"],
+      "properties": {
+        "in_s": {"type": "number", "minimum": 0, "multipleOf": 0.5},
+        "out_s": {"type": "number", "exclusiveMinimum": 0, "multipleOf": 0.5}
+      }
+    },
+    "comment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["comment_id", "t_local_s", "text", "status", "created_at"],
+      "properties": {
+        "comment_id": {"type": "string", "minLength": 1, "maxLength": 80},
+        "t_local_s": {"type": "number", "minimum": 0},
+        "text": {"type": "string", "minLength": 1, "maxLength": 1000},
+        "status": {"enum": ["pending", "planned", "resolved", "cancelled"]},
+        "router_plan": {
+          "oneOf": [{"$ref": "#/$defs/routerPlan"}, {"type": "null"}]
+        },
+        "resolved_by": {
+          "oneOf": [{"$ref": "#/$defs/resolution"}, {"type": "null"}]
+        },
+        "created_at": {"$ref": "#/$defs/timestamp"},
+        "resolved_at": {"type": ["string", "null"], "format": "date-time"}
+      }
+    },
+    "routerPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track", "steering", "confirmation", "provenance"],
+      "properties": {
+        "track": {"enum": ["audio", "visual", "script_and_audio"]},
+        "revised_script": {"type": ["string", "null"], "maxLength": 2000},
+        "steering": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "confirmation": {"type": "string", "minLength": 1, "maxLength": 500},
+        "provenance": {"$ref": "#/$defs/provenanceRef"}
+      }
+    },
+    "resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track", "new_version"],
+      "properties": {
+        "track": {"enum": ["audio", "visual"]},
+        "new_version": {"type": "integer", "minimum": 1},
+        "job_id": {"type": "string", "minLength": 1, "maxLength": 80}
+      }
+    },
+    "segmentRender": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["b2_key", "render_hash", "renderer_policy_version", "rendered_at"],
+      "properties": {
+        "b2_key": {"$ref": "#/$defs/b2Key"},
+        "render_hash": {"$ref": "#/$defs/sha256"},
+        "renderer_policy_version": {"type": "integer", "minimum": 1},
+        "rendered_at": {"$ref": "#/$defs/timestamp"}
+      }
+    },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scene_id",
+        "order",
+        "kind",
+        "visual_source",
+        "title",
+        "script",
+        "target_duration_s",
+        "deleted",
+        "visual",
+        "audio",
+        "comments"
+      ],
+      "properties": {
+        "scene_id": {"type": "string", "pattern": "^s[0-9A-Za-z_-]+$"},
+        "order": {"type": "integer", "minimum": 1},
+        "kind": {"enum": ["intro", "footage", "broll", "outro"]},
+        "visual_source": {"enum": ["generated", "recording", "user_upload"]},
+        "title": {"type": "string", "minLength": 1, "maxLength": 120},
+        "script": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "target_duration_s": {"type": "number", "minimum": 3, "maximum": 20},
+        "deleted": {"type": "boolean"},
+        "deleted_at": {"type": ["string", "null"], "format": "date-time"},
+        "recording_in_s": {"type": ["number", "null"], "minimum": 0},
+        "recording_out_s": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "trim": {"oneOf": [{"$ref": "#/$defs/trim"}, {"type": "null"}]},
+        "generated_prompt": {"type": ["string", "null"], "maxLength": 4000},
+        "user_upload": {"oneOf": [{"$ref": "#/$defs/versionedTrack"}, {"type": "null"}]},
+        "visual": {"$ref": "#/$defs/versionedTrack"},
+        "background": {"oneOf": [{"$ref": "#/$defs/background"}, {"type": "null"}]},
+        "audio": {"$ref": "#/$defs/versionedTrack"},
+        "comments": {"type": "array", "items": {"$ref": "#/$defs/comment"}},
+        "segment_render": {"oneOf": [{"$ref": "#/$defs/segmentRender"}, {"type": "null"}]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"enum": ["intro", "outro"]}}, "required": ["kind"]},
+          "then": {"properties": {"deleted": {"const": false}, "visual_source": {"const": "generated"}}}
+        },
+        {
+          "if": {"properties": {"visual_source": {"const": "recording"}}, "required": ["visual_source"]},
+          "then": {"required": ["recording_in_s", "recording_out_s", "trim"]}
+        },
+        {
+          "if": {"properties": {"visual_source": {"const": "user_upload"}}, "required": ["visual_source"]},
+          "then": {"required": ["user_upload", "trim"]}
+        }
+      ]
+    },
+    "finalRender": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "b2_key", "render_hash", "rendered_at", "resolution", "fps", "video_codec", "audio_codec"],
+      "properties": {
+        "v": {"type": "integer", "minimum": 1},
+        "b2_key": {"$ref": "#/$defs/b2Key"},
+        "render_hash": {"$ref": "#/$defs/sha256"},
+        "rendered_at": {"$ref": "#/$defs/timestamp"},
+        "resolution": {"const": "1920x1080"},
+        "fps": {"const": 30},
+        "video_codec": {"const": "h264"},
+        "pixel_format": {"const": "yuv420p"},
+        "audio_codec": {"const": "aac"},
+        "audio_bitrate_kbps": {"const": 192}
+      }
+    },
+    "demoSeed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seed_version", "built_at", "source_is_final_sample", "fallback_attempt_id", "resolved_comment_id"],
+      "properties": {
+        "seed_version": {"type": "integer", "minimum": 1},
+        "built_at": {"$ref": "#/$defs/timestamp"},
+        "source_is_final_sample": {"const": true},
+        "fallback_attempt_id": {"type": "string", "minLength": 1},
+        "resolved_comment_id": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

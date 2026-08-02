@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://demoform.local/schema/provider-preflight.schema.json",
+  "title": "Demoform provider preflight report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["checked_at", "max_external_spend_usd", "providers", "routes", "all_required_capabilities_executable"],
+  "properties": {
+    "checked_at": {"type": "string", "format": "date-time"},
+    "max_external_spend_usd": {"const": 0},
+    "providers": {"type": "array", "items": {"$ref": "#/$defs/provider"}},
+    "routes": {"type": "array", "items": {"$ref": "#/$defs/route"}},
+    "all_required_capabilities_executable": {"type": "boolean"}
+  },
+  "$defs": {
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "configured", "auth_status", "quota_status", "models", "could_trigger_paid_usage"],
+      "properties": {
+        "provider": {"enum": ["openai", "nvidia", "elevenlabs", "replicate", "luma"]},
+        "configured": {"type": "boolean"},
+        "auth_status": {"enum": ["not_configured", "not_checked", "authenticated", "failed"]},
+        "quota_status": {"enum": ["unknown", "free_confirmed", "positive_balance_required", "exhausted", "not_exposed"]},
+        "quota_detail": {"type": ["string", "null"], "maxLength": 1000},
+        "models": {"type": "array", "items": {"$ref": "#/$defs/model"}},
+        "could_trigger_paid_usage": {"type": "boolean"}
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "capabilities", "availability_status", "live_checked"],
+      "properties": {
+        "model": {"type": "string", "minLength": 1, "maxLength": 200},
+        "capabilities": {"type": "array", "items": {"enum": ["chat", "vision_chat", "tts", "image", "video"]}, "uniqueItems": true},
+        "availability_status": {"enum": ["available", "unavailable", "unknown", "not_checked"]},
+        "live_checked": {"type": "boolean"},
+        "try_for_free": {"type": ["boolean", "null"]}
+      }
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["route_id", "capability", "priority", "provider", "model", "executable", "spend_guard_decision"],
+      "properties": {
+        "route_id": {"type": "string", "minLength": 1, "maxLength": 160},
+        "capability": {"enum": ["analysis", "evaluation", "comment_routing", "tts", "image", "video"]},
+        "priority": {"type": "integer", "minimum": 1},
+        "provider": {"enum": ["openai", "nvidia", "elevenlabs", "replicate", "luma"]},
+        "model": {"type": "string", "minLength": 1, "maxLength": 200},
+        "executable": {"type": "boolean"},
+        "spend_guard_decision": {"enum": ["allow_confirmed_free", "block_paid", "block_unknown_quota", "block_unavailable", "block_unconfigured"]},
+        "reason": {"type": ["string", "null"], "maxLength": 1000}
+      }
+    }
+  }
+}

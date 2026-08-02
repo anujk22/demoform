@@ -1,0 +1,98 @@
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(".env", "backend/.env"),
+        env_file_encoding="utf-8",
+        env_ignore_empty=True,
+        extra="ignore",
+    )
+
+    app_env: str = "development"
+    api_host: str = "127.0.0.1"
+    api_port: int = 8000
+    cors_origins: str = "http://localhost:5173,http://localhost:3000"
+
+    sqlite_path: Path = Path("backend/data/demoform.db")
+    local_storage_path: Path = Path("backend/data/objects")
+    use_local_storage: bool = True
+
+    b2_bucket: str | None = None
+    b2_region: str = "us-west-004"
+    b2_key_id: str | None = None
+    b2_app_key: str | None = None
+    b2_endpoint_url: str | None = None
+    public_base_url: str = "http://localhost:5173"
+    b2_provenance_retention_days: int = 30
+    b2_rejected_hide_after_days: int = 7
+    b2_rejected_delete_after_hiding_days: int = 1
+    b2_presigned_url_ttl_seconds: int = 86400
+    seed_source_path: Path = Path("sample/recording.mp4")
+
+    openai_api_key: SecretStr | None = None
+    nvidia_api_key: SecretStr | None = None
+    elevenlabs_api_key: SecretStr | None = None
+    replicate_api_token: SecretStr | None = None
+    luma_api_key: SecretStr | None = None
+
+    demo_mode: bool = False
+    demo_seed_project_id: str | None = None
+    max_external_spend_usd: float = 0.0
+    generation_cap_per_session: int = 10
+    worker_lease_seconds: int = 90
+    worker_poll_seconds: float = 1.0
+    generation_concurrency: int = 3
+    ffmpeg_concurrency: int = 1
+    ffmpeg_bin: str = "ffmpeg"
+    ffprobe_bin: str = "ffprobe"
+    music_path: Path = Path("backend/assets/music.mp3")
+
+    openai_free_credit_confirmed: bool = False
+    nvidia_free_quota_confirmed: bool = False
+    replicate_free_model_confirmed: bool = False
+    luma_free_credit_confirmed: bool = False
+    openai_chat_model: str = "gpt-4.1-mini"
+    openai_tts_model: str = "gpt-4o-mini-tts"
+    openai_image_model: str = "gpt-image-1-mini"
+    nvidia_chat_model: str = "meta/llama-3.1-70b-instruct"
+    nvidia_tts_model: str = "nvidia/magpie-tts-multilingual"
+    nvidia_image_model: str = "black-forest-labs/flux.1-dev"
+    nvidia_video_model: str = "nvidia/cosmos-1.0-7b-diffusion-text2world"
+    elevenlabs_tts_model: str = "eleven_multilingual_v2"
+    elevenlabs_voice_narrator_a: str | None = None
+    elevenlabs_voice_narrator_b: str | None = None
+    elevenlabs_voice_narrator_c: str | None = None
+    elevenlabs_voice_narrator_d: str | None = None
+    elevenlabs_voice_narrator_e: str | None = None
+    replicate_image_model: str = "black-forest-labs/flux-schnell"
+    replicate_video_model: str | None = None
+    luma_video_model: str = "ray-2"
+
+    @field_validator("max_external_spend_usd")
+    @classmethod
+    def validate_spend_cap(cls, value: float) -> float:
+        if value != 0:
+            raise ValueError("Demoform requires MAX_EXTERNAL_SPEND_USD=0")
+        return value
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [item.strip() for item in self.cors_origins.split(",") if item.strip()]
+
+    def ensure_local_directories(self) -> None:
+        self.sqlite_path.parent.mkdir(parents=True, exist_ok=True)
+        self.local_storage_path.mkdir(parents=True, exist_ok=True)
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    settings = Settings()
+    settings.ensure_local_directories()
+    return settings

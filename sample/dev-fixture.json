@@ -1,0 +1,13 @@
+{
+  "development_fixture": true,
+  "forbidden_for_seed": true,
+  "generator": "sample/generate_dev_fixture.sh",
+  "output": "sample/dev-fixture.mp4",
+  "duration_s": 6,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "video_codec": "h264",
+  "audio_codec": "aac",
+  "metadata_marker": "DEMOFORM_DEVELOPMENT_FIXTURE_DO_NOT_SEED"
+}
