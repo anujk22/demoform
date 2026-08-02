@@ -380,12 +380,10 @@ def _routes(settings: Settings, providers: list[ProviderPreflight]) -> list[Rout
     for route_id, capability, priority, provider_name, model in definitions:
         provider = lookup[provider_name]
         model_info = next((item for item in provider.models if item.model == model), None)
-        eleven_voices_ready = all(
-            getattr(settings, f"elevenlabs_voice_narrator_{suffix}") for suffix in "abcde"
-        )
+        eleven_voices_ready = bool(settings.elevenlabs_voice_narrator_a)
         if provider_name == "elevenlabs" and not eleven_voices_ready:
             decision = "block_unconfigured"
-            reason = "All five ELEVENLABS_VOICE_NARRATOR_* preset IDs are required."
+            reason = "ELEVENLABS_VOICE_NARRATOR_A is required."
         elif not provider.configured:
             decision = "block_unconfigured"
             reason = "Credential is not configured."

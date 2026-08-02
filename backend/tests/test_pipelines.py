@@ -245,6 +245,47 @@ def test_tts_provider_errors_retry_then_use_fallback(tmp_path: Path, monkeypatch
     assert statuses == ["provider_error", "provider_error", "succeeded"]
 
 
+def test_real_tts_proof_uses_one_elevenlabs_attempt_without_cache(
+    tmp_path: Path, monkeypatch
+) -> None:
+    settings = Settings(
+        _env_file=None,
+        app_env="production",
+        sqlite_path=tmp_path / "jobs.db",
+        local_storage_path=tmp_path / "objects",
+    )
+    runner = PipelineRunner(
+        settings,
+        LocalObjectStore(settings.local_storage_path),
+        JobDatabase(settings.sqlite_path),
+    )
+    elevenlabs = _route("elevenlabs", 1, "tts")
+    nvidia = _route("nvidia", 2, "tts")
+    calls: list[dict[str, object]] = []
+    sentinel = object()
+
+    monkeypatch.setattr(runner, "_allowed_routes", lambda _capability: [elevenlabs, nvidia])
+    monkeypatch.setattr(
+        runner,
+        "_run_live_tts_attempt",
+        lambda **kwargs: calls.append(kwargs) or sentinel,
+    )
+
+    result = runner.generate_elevenlabs_tts_proof(
+        job_id="proof-job",
+        project_id="A" * 22,
+        scene_id="s" + "B" * 21,
+        prompt="Proof narration.",
+    )
+
+    assert result is sentinel
+    assert len(calls) == 1
+    assert calls[0]["route"] == elevenlabs
+    assert calls[0]["cache_object"] is None
+    assert calls[0]["version"] == 1
+    assert calls[0]["voice"] == "narrator_a"
+
+
 def test_user_upload_ingest_runs_native_pipeline(tmp_path: Path) -> None:
     settings = Settings(
         _env_file=None,

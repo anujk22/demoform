@@ -686,83 +686,17 @@ class PipelineRunner:
         last_error: Exception | None = None
         for route in sequence:
             try:
-                params = self._tts_params(route, voice)
-                result = (
-                    Pipeline(
-                        "demoform-audio",
-                        tenant_id=project_id,
-                        project_id=project_id,
-                        preflight=True,
-                    )
-                    .step(
-                        self._provider(route),
-                        model=route.model,
-                        prompt=prompt,
-                        modality=Modality.AUDIO,
-                        params=params,
-                        metadata={"scene_id": scene_id, "track": "audio", "voice": voice},
-                    )
-                    .run(
-                        sink=self._sink(project_id),
-                        raise_on_failure=True,
-                        progress=False,
-                        timeout=300,
-                        max_retries=0,
-                    )
-                )
-                asset = result.run.steps[-1].assets[0]
-                data = self._asset_bytes(asset.url)
-                digest = hashlib.sha256(data).hexdigest()
-                key = (
-                    f"projects/{project_id}/scenes/{scene_id}/audio/"
-                    f"v{version}-{digest[:24]}{self._extension(asset.media_type)}"
-                )
-                self.storage.put_bytes(key, data, content_type=asset.media_type, immutable=True)
-                provenance_data = result.manifest.model_dump_json(indent=2).encode()
-                provenance_key = f"projects/{project_id}/provenance/{result.run.run_id}.json"
-                self.storage.put_bytes(
-                    provenance_key,
-                    provenance_data,
-                    content_type="application/json",
-                    immutable=True,
-                    retention_days=self.settings.b2_provenance_retention_days,
-                )
-                cost = float(result.run.steps[-1].cost_usd or 0)
-                attempt_id = self.jobs.record_provider_attempt(
+                return self._run_live_tts_attempt(
+                    route=route,
                     job_id=job_id,
                     project_id=project_id,
                     scene_id=scene_id,
-                    track="audio",
-                    provider=route.provider,
-                    model=route.model,
-                    status="succeeded",
-                    free_quota_confirmed=True,
-                    reported_cost_usd=cost,
-                )
-                version_model = AssetVersion(
-                    v=version,
-                    b2_key=key,
-                    content_sha256=digest,
-                    provenance=self._provenance_ref(result, provenance_key, provenance_data),
-                    provider=route.provider,
-                    model=route.model,
-                    prompt_hash=prompt_hash,
-                    status=AssetStatus.ACCEPTED,
-                    duration_s=asset.duration,
+                    prompt=prompt,
+                    version=version,
                     voice=voice,
-                    cost=AssetCost(amount_usd=cost, source="free_quota"),
+                    cache_object=cache_object,
+                    prompt_hash=prompt_hash,
                 )
-                if self.storage.head(cache_object) is None:
-                    try:
-                        self.storage.put_bytes(
-                            cache_object,
-                            version_model.model_dump_json(indent=2).encode(),
-                            content_type="application/json",
-                            immutable=True,
-                        )
-                    except ConflictError:
-                        pass
-                return GeneratedAsset((version_model,), attempt_id, False)
             except Exception as exc:
                 last_error = exc
                 failed = self._failed_pipeline_provenance(exc, project_id)
@@ -778,6 +712,123 @@ class PipelineRunner:
                     detail=(f"{exc}; provenance={failed.manifest_b2_key}" if failed else str(exc)),
                 )
         raise ProviderUnavailableError(f"all TTS routes failed: {last_error}")
+
+    def generate_elevenlabs_tts_proof(
+        self,
+        *,
+        job_id: str,
+        project_id: str,
+        scene_id: str,
+        prompt: str,
+    ) -> GeneratedAsset:
+        route = next(
+            (item for item in self._allowed_routes("tts") if item.provider == "elevenlabs"),
+            None,
+        )
+        if route is None:
+            raise SpendGuardError("ElevenLabs TTS is not confirmed free and executable")
+        return self._run_live_tts_attempt(
+            route=route,
+            job_id=job_id,
+            project_id=project_id,
+            scene_id=scene_id,
+            prompt=prompt,
+            version=1,
+            voice="narrator_a",
+            cache_object=None,
+            prompt_hash=hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
+        )
+
+    def _run_live_tts_attempt(
+        self,
+        *,
+        route: RoutePreflight,
+        job_id: str,
+        project_id: str,
+        scene_id: str,
+        prompt: str,
+        version: int,
+        voice: str,
+        cache_object: str | None,
+        prompt_hash: str,
+    ) -> GeneratedAsset:
+        params = self._tts_params(route, voice)
+        result = (
+            Pipeline(
+                "demoform-audio",
+                tenant_id=project_id,
+                project_id=project_id,
+                preflight=True,
+            )
+            .step(
+                self._provider(route),
+                model=route.model,
+                prompt=prompt,
+                modality=Modality.AUDIO,
+                params=params,
+                metadata={"scene_id": scene_id, "track": "audio", "voice": voice},
+            )
+            .run(
+                sink=self._sink(project_id),
+                raise_on_failure=True,
+                progress=False,
+                timeout=300,
+                max_retries=0,
+            )
+        )
+        asset = result.run.steps[-1].assets[0]
+        data = self._asset_bytes(asset.url)
+        digest = hashlib.sha256(data).hexdigest()
+        key = (
+            f"projects/{project_id}/scenes/{scene_id}/audio/"
+            f"v{version}-{digest[:24]}{self._extension(asset.media_type)}"
+        )
+        self.storage.put_bytes(key, data, content_type=asset.media_type, immutable=True)
+        provenance_data = result.manifest.model_dump_json(indent=2).encode()
+        provenance_key = f"projects/{project_id}/provenance/{result.run.run_id}.json"
+        self.storage.put_bytes(
+            provenance_key,
+            provenance_data,
+            content_type="application/json",
+            immutable=True,
+            retention_days=self.settings.b2_provenance_retention_days,
+        )
+        cost = float(result.run.steps[-1].cost_usd or 0)
+        attempt_id = self.jobs.record_provider_attempt(
+            job_id=job_id,
+            project_id=project_id,
+            scene_id=scene_id,
+            track="audio",
+            provider=route.provider,
+            model=route.model,
+            status="succeeded",
+            free_quota_confirmed=True,
+            reported_cost_usd=cost,
+        )
+        version_model = AssetVersion(
+            v=version,
+            b2_key=key,
+            content_sha256=digest,
+            provenance=self._provenance_ref(result, provenance_key, provenance_data),
+            provider=route.provider,
+            model=route.model,
+            prompt_hash=prompt_hash,
+            status=AssetStatus.ACCEPTED,
+            duration_s=asset.duration,
+            voice=voice,
+            cost=AssetCost(amount_usd=cost, source="free_quota"),
+        )
+        if cache_object is not None and self.storage.head(cache_object) is None:
+            try:
+                self.storage.put_bytes(
+                    cache_object,
+                    version_model.model_dump_json(indent=2).encode(),
+                    content_type="application/json",
+                    immutable=True,
+                )
+            except ConflictError:
+                pass
+        return GeneratedAsset((version_model,), attempt_id, False)
 
     def _tts_params(self, route: RoutePreflight, voice: str) -> dict[str, Any]:
         if route.provider == "elevenlabs":

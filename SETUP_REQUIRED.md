@@ -67,9 +67,9 @@ configured key from authenticated access and confirmed free quota.
       the account UI or provider response confirms usable free/test credit.
 - [ ] `NVIDIA_API_KEY`: NVIDIA NIM chat and any live NIM TTS/image/video routes.
 - [ ] `ELEVENLABS_API_KEY`: free-tier TTS primary. Disable paid overages/auto-reload.
-- [ ] `ELEVENLABS_VOICE_NARRATOR_A` through `ELEVENLABS_VOICE_NARRATOR_E`:
-      set each to an ElevenLabs voice ID available to this account. These are the five
-      editor presets; display names are not valid API voice IDs.
+- [ ] `ELEVENLABS_VOICE_NARRATOR_A`: set it to an ElevenLabs voice ID available to
+      this account. Narrators B-E are optional additional editor presets; display
+      names are not valid API voice IDs.
 - [ ] `REPLICATE_API_TOKEN`: select only models currently labeled Try for Free and
       confirmed by live preflight. Disable automatic billing.
 - [ ] `LUMA_API_KEY`: implement and authenticate, but execute only if free API

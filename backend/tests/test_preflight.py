@@ -68,3 +68,46 @@ def test_provider_preflight_uses_settings_credentials(monkeypatch) -> None:
     assert openai.auth_status == "authenticated"
     assert openai.quota_status == "free_confirmed"
     assert next(route for route in report.routes if route.route_id == "analysis-openai").executable
+
+
+def test_elevenlabs_route_requires_only_narrator_a(monkeypatch) -> None:
+    def free_subscription(url: str, headers: dict[str, str]) -> ProbeResult:
+        assert url == "https://api.elevenlabs.io/v1/user/subscription"
+        assert headers["xi-api-key"] == "elevenlabs-free-key"
+        return ProbeResult(
+            "authenticated",
+            {"tier": "free", "character_limit": 10_000, "character_count": 25},
+            "Authentication succeeded.",
+        )
+
+    monkeypatch.setattr("app.preflight._get_json", free_subscription)
+    report = probe_providers(
+        Settings(
+            _env_file=None,
+            elevenlabs_api_key="elevenlabs-free-key",
+            elevenlabs_voice_narrator_a="voice-a",
+        )
+    )
+
+    route = next(item for item in report.routes if item.route_id == "tts-elevenlabs")
+    assert route.executable
+    assert route.spend_guard_decision == "allow_confirmed_free"
+
+
+def test_elevenlabs_route_still_blocks_without_narrator_a(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.preflight._get_json",
+        lambda *_args, **_kwargs: ProbeResult(
+            "authenticated",
+            {"tier": "free", "character_limit": 10_000, "character_count": 25},
+            "Authentication succeeded.",
+        ),
+    )
+    report = probe_providers(
+        Settings(_env_file=None, elevenlabs_api_key="elevenlabs-free-key")
+    )
+
+    route = next(item for item in report.routes if item.route_id == "tts-elevenlabs")
+    assert not route.executable
+    assert route.spend_guard_decision == "block_unconfigured"
+    assert route.reason == "ELEVENLABS_VOICE_NARRATOR_A is required."

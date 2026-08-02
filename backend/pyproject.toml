@@ -38,6 +38,7 @@ dev = [
 demoform-api = "app.main:run"
 demoform-worker = "app.worker:run"
 demoform-preflight = "app.preflight:main"
+demoform-proof = "app.proof:main"
 demoform-seed = "app.seed:main"
 
 [tool.setuptools.packages.find]

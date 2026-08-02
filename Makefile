@@ -1,4 +1,4 @@
-.PHONY: install test backend-check frontend-check contracts-check dev-fixture verify-final-sample provider-preflight storage-preflight seed up down logs
+.PHONY: install test backend-check frontend-check contracts-check dev-fixture verify-final-sample provider-preflight storage-preflight prove-real-tts seed up down logs
 
 PYTHON ?= python3.11
 BACKEND_VENV := $(CURDIR)/backend/.venv
@@ -35,6 +35,9 @@ provider-preflight:
 
 storage-preflight:
 	cd backend && $(BACKEND_PYTHON) -m app.preflight storage --json
+
+prove-real-tts:
+	cd backend && $(BACKEND_PYTHON) -m app.proof
 
 seed: verify-final-sample provider-preflight storage-preflight
 	$(BACKEND_PYTHON) -m app.seed
