@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app.config import Settings
+from app.config import RuntimeMode, Settings
 from app.jobs import JobDatabase
 from app.manifests import ManifestRepository
 from app.media import MediaEngine
@@ -52,6 +52,7 @@ def test_visual_comment_on_recording_regenerates_background_and_resolves(
     settings = Settings(
         _env_file=None,
         app_env="development",
+        runtime_mode=RuntimeMode.DEMO,
         sqlite_path=tmp_path / "jobs.db",
         local_storage_path=tmp_path / "objects",
     )

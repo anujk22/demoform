@@ -300,6 +300,8 @@ class PipelineRunner:
         return candidates[0] if candidates else None
 
     def _allowed_routes(self, capability: str) -> list[RoutePreflight]:
+        if not self.settings.external_provider_calls_enabled:
+            return []
         report = probe_providers(self.settings)
         return sorted(
             (
@@ -489,7 +491,7 @@ class PipelineRunner:
             ).encode()
         ).hexdigest()
         cache_object = f"cache/{project_id}/{cache_key}.json"
-        if self.settings.demo_mode and self.storage.head(cache_object):
+        if self.settings.effective_runtime_mode == "demo" and self.storage.head(cache_object):
             payload, _ = self.storage.get_bytes(cache_object)
             cached = AssetVersion.model_validate_json(payload)
             cached_bytes, cached_info = self.storage.get_bytes(cached.b2_key)
@@ -524,7 +526,7 @@ class PipelineRunner:
 
         route = self._allowed_route(capability)
         if route is None:
-            if not development_fixture_allowed or self.settings.app_env != "development":
+            if not development_fixture_allowed or not self.settings.fixture_fallback_enabled:
                 raise SpendGuardError(
                     f"no {capability} route has confirmed free quota under MAX_EXTERNAL_SPEND_USD=0"
                 )
@@ -1200,7 +1202,7 @@ class PipelineRunner:
     def development_text_provenance(
         self, *, project_id: str, scene_id: str, purpose: str, payload: dict[str, Any]
     ) -> ProvenanceRef:
-        if self.settings.app_env != "development":
+        if not self.settings.fixture_fallback_enabled:
             raise SpendGuardError(f"no confirmed-free live {purpose} route is configured")
         encoded = json.dumps(payload, sort_keys=True)
         result = (

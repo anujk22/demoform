@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 
@@ -7,6 +8,13 @@ from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+
+
+class RuntimeMode(StrEnum):
+    DEMO = "demo"
+    B2_ONLY = "b2_only"
+    SINGLE_PROVIDER = "single_provider"
+    FULL = "full"
 
 
 class Settings(BaseSettings):
@@ -18,6 +26,7 @@ class Settings(BaseSettings):
     )
 
     app_env: str = "development"
+    runtime_mode: RuntimeMode | None = None
     api_host: str = "127.0.0.1"
     api_port: int = 8000
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
@@ -87,6 +96,24 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [item.strip() for item in self.cors_origins.split(",") if item.strip()]
+
+    @property
+    def effective_runtime_mode(self) -> RuntimeMode:
+        if self.runtime_mode is not None:
+            return self.runtime_mode
+        return RuntimeMode.DEMO if self.demo_mode else RuntimeMode.FULL
+
+    @property
+    def fixture_fallback_enabled(self) -> bool:
+        return self.effective_runtime_mode in {
+            RuntimeMode.DEMO,
+            RuntimeMode.B2_ONLY,
+            RuntimeMode.SINGLE_PROVIDER,
+        }
+
+    @property
+    def external_provider_calls_enabled(self) -> bool:
+        return self.effective_runtime_mode not in {RuntimeMode.DEMO, RuntimeMode.B2_ONLY}
 
     def ensure_local_directories(self) -> None:
         self.sqlite_path.parent.mkdir(parents=True, exist_ok=True)

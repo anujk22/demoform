@@ -94,7 +94,8 @@ def health() -> dict[str, Any]:
     return {
         "status": "ok",
         "storage": "local" if service.settings.use_local_storage else "b2",
-        "demo_mode": service.settings.demo_mode,
+        "demo_mode": service.settings.effective_runtime_mode == "demo",
+        "runtime_mode": service.settings.effective_runtime_mode,
         "max_external_spend_usd": service.settings.max_external_spend_usd,
     }
 
@@ -102,9 +103,7 @@ def health() -> dict[str, Any]:
 @app.get("/api/local-assets")
 def local_asset(key: str = Query(min_length=1)) -> FileResponse:
     service = get_service()
-    if service.settings.app_env != "development" or not isinstance(
-        service.storage, LocalObjectStore
-    ):
+    if not isinstance(service.storage, LocalObjectStore):
         raise NotFoundError("local asset serving is disabled")
     match = re.fullmatch(r"(?:projects|rejected)/([A-Za-z0-9_-]{22})/(.+)", key)
     if not match or ".." in Path(key).parts:

@@ -177,7 +177,7 @@ class DemoformService:
         manifest = self.manifests.get(project_id)
         if manifest.source is None:
             raise ValidationError("Upload a source recording before analysis.")
-        if self.settings.app_env != "development":
+        if not self.settings.fixture_fallback_enabled:
             raise ValidationError("No executable free analysis route is configured.")
         duration = manifest.source.duration_s
         intro_duration = 5.0
@@ -394,7 +394,7 @@ seconds, stay inside the recording, and do not overlap. Return JSON only.
                 for left, right in zip(footage_ranges, footage_ranges[1:], strict=False)
             )
             if overlaps and not (
-                self.settings.app_env == "development" and current.source.development_fixture
+                self.settings.fixture_fallback_enabled and current.source.development_fixture
             ):
                 raise ValidationError("recording scenes must not overlap")
             current.generation_frozen = True

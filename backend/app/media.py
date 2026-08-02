@@ -26,7 +26,7 @@ class MediaEngine:
         self.ffmpeg = shutil.which(settings.ffmpeg_bin) or settings.ffmpeg_bin
         self.ffprobe = shutil.which(settings.ffprobe_bin) or settings.ffprobe_bin
         self.music_path = settings.music_path
-        self.require_music_asset = settings.app_env != "development"
+        self.require_music_asset = not settings.fixture_fallback_enabled
 
     def _run(self, command: list[str]) -> None:
         try:
