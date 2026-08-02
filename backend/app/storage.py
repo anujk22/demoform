@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import mimetypes
@@ -23,6 +24,12 @@ class StoredObject:
     size: int
     content_type: str
     last_modified: datetime
+
+
+@dataclass(frozen=True)
+class ObjectRetention:
+    mode: str
+    retain_until: datetime
 
 
 class ObjectStore(Protocol):
@@ -56,6 +63,8 @@ class ObjectStore(Protocol):
     def list(self, prefix: str) -> list[StoredObject]: ...
 
     def presign_get(self, key: str, expires_in: int = 86400) -> str: ...
+
+    def get_retention(self, key: str) -> ObjectRetention | None: ...
 
 
 def _validate_key(key: str) -> str:
@@ -183,6 +192,23 @@ class LocalObjectStore:
             raise NotFoundError(f"object not found: {key}")
         return f"/api/local-assets?{urlencode({'key': key})}"
 
+    def get_retention(self, key: str) -> ObjectRetention | None:
+        path = self._path(key)
+        if not path.is_file():
+            raise NotFoundError(f"object not found: {key}")
+        meta_path = path.with_suffix(path.suffix + ".demoform-meta")
+        if not meta_path.is_file():
+            return None
+        metadata = json.loads(meta_path.read_text(encoding="utf-8"))
+        retention_days = metadata.get("retention_days")
+        if retention_days is None:
+            return None
+        return ObjectRetention(
+            mode="GOVERNANCE",
+            retain_until=self._object(key, path).last_modified
+            + timedelta(days=int(retention_days)),
+        )
+
     def local_path(self, key: str) -> Path:
         path = self._path(key)
         if not path.is_file():
@@ -255,6 +281,9 @@ class B2ObjectStore:
         if retention_days is not None:
             kwargs["ObjectLockMode"] = "GOVERNANCE"
             kwargs["ObjectLockRetainUntilDate"] = datetime.now(UTC) + timedelta(days=retention_days)
+            kwargs["ContentMD5"] = base64.b64encode(
+                hashlib.md5(data, usedforsecurity=False).digest()
+            ).decode("ascii")
         try:
             response = self.client.put_object(**kwargs)
         except Exception as exc:
@@ -373,6 +402,28 @@ class B2ObjectStore:
                 Params={"Bucket": self.bucket, "Key": key},
                 ExpiresIn=expires_in,
             )
+        )
+
+    def get_retention(self, key: str) -> ObjectRetention | None:
+        key = _validate_key(key)
+        try:
+            response = self.client.get_object_retention(Bucket=self.bucket, Key=key)
+        except Exception as exc:
+            status = getattr(exc, "response", {}).get("ResponseMetadata", {}).get(
+                "HTTPStatusCode"
+            )
+            if status == 404:
+                raise NotFoundError(f"object not found: {key}") from exc
+            raise StorageError(f"B2 retention read failed for {key}: {exc}") from exc
+        retention = response.get("Retention")
+        if not retention:
+            return None
+        retain_until = retention.get("RetainUntilDate")
+        if not isinstance(retain_until, datetime):
+            raise StorageError(f"B2 returned invalid retention metadata for {key}")
+        return ObjectRetention(
+            mode=str(retention.get("Mode", "")),
+            retain_until=retain_until,
         )
 
 

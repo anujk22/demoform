@@ -64,6 +64,7 @@ def _generated_proof(storage: LocalObjectStore, *, fixture: bool = False) -> Gen
         provenance,
         content_type="application/json",
         immutable=True,
+        retention_days=30,
     )
     return GeneratedAsset(
         versions=(
@@ -119,13 +120,23 @@ def test_proof_verifies_b2_and_presigned_readback_integrity(tmp_path: Path) -> N
     generated = _generated_proof(storage)
 
     audio, _ = storage.get_bytes(generated.version.b2_key)
-    report = verify_phase0_proof(storage, generated, playback_bytes=audio)
+    report = verify_phase0_proof(
+        storage,
+        generated,
+        elevenlabs_characters_before=10_000,
+        elevenlabs_characters_after=9_930,
+        retention_days=30,
+        playback_bytes=audio,
+    )
 
     assert report.provider == "elevenlabs"
     assert report.native_provider == "elevenlabs-tts"
     assert report.pipeline_run_id == "run-real-elevenlabs"
     assert report.audio_sha256 == report.playback_sha256
-    assert report.playback_url.startswith("https://b2.example.test/")
+    assert report.retention_verified
+    assert report.retention_mode == "GOVERNANCE"
+    assert report.elevenlabs_characters_used == 70
+    assert report.playback_url_status == "verified_without_printing_bearer_url"
 
 
 def test_proof_rejects_fixture_provenance(tmp_path: Path) -> None:
@@ -134,7 +145,14 @@ def test_proof_rejects_fixture_provenance(tmp_path: Path) -> None:
     audio, _ = storage.get_bytes(generated.version.b2_key)
 
     with pytest.raises(ValidationError, match="fixture"):
-        verify_phase0_proof(storage, generated, playback_bytes=audio)
+        verify_phase0_proof(
+            storage,
+            generated,
+            elevenlabs_characters_before=10_000,
+            elevenlabs_characters_after=9_930,
+            retention_days=30,
+            playback_bytes=audio,
+        )
 
 
 def test_proof_rejects_cached_reuse(tmp_path: Path) -> None:
@@ -143,4 +161,11 @@ def test_proof_rejects_cached_reuse(tmp_path: Path) -> None:
     cached = GeneratedAsset(generated.versions, generated.attempt_id, True)
 
     with pytest.raises(ValidationError, match="cached reuse"):
-        verify_phase0_proof(storage, cached, playback_bytes=b"unused")
+        verify_phase0_proof(
+            storage,
+            cached,
+            elevenlabs_characters_before=10_000,
+            elevenlabs_characters_after=9_930,
+            retention_days=30,
+            playback_bytes=b"unused",
+        )

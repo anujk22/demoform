@@ -5,6 +5,7 @@ import json
 import sys
 import urllib.request
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
 
@@ -14,6 +15,7 @@ from app.config import Settings, get_settings
 from app.errors import ValidationError
 from app.jobs import JobDatabase
 from app.pipelines import GeneratedAsset, PipelineRunner
+from app.preflight import probe_elevenlabs_subscription
 from app.storage import B2ObjectStore, ObjectStore
 
 PROOF_PROMPT = "Demoform verifies one live narration through Genblaze and Backblaze B2."
@@ -36,7 +38,14 @@ class Phase0ProofReport(BaseModel):
     provenance_b2_key: str
     provenance_sha256: str
     provenance_size_bytes: int
-    playback_url: str
+    retention_mode: str
+    retention_retain_until: datetime
+    retention_verified: bool
+    elevenlabs_characters_before: int
+    elevenlabs_characters_after: int
+    elevenlabs_characters_used: int
+    playback_url_status: str
+    playback_expires_in_seconds: int
     playback_sha256: str
 
 
@@ -106,6 +115,9 @@ def verify_phase0_proof(
     storage: ObjectStore,
     generated: GeneratedAsset,
     *,
+    elevenlabs_characters_before: int,
+    elevenlabs_characters_after: int,
+    retention_days: int,
     playback_bytes: bytes | None = None,
 ) -> Phase0ProofReport:
     if generated.cached_reuse:
@@ -141,7 +153,18 @@ def verify_phase0_proof(
     if assets[0].get("sha256") != audio_sha256:
         raise ValidationError("native provenance audio hash does not match B2 readback")
 
-    playback_url = storage.presign_get(version.b2_key, expires_in=900)
+    retention = storage.get_retention(provenance_ref.manifest_b2_key)
+    if retention is None or retention.mode != "GOVERNANCE":
+        raise ValidationError("B2 provenance object does not have governance retention")
+    minimum_retain_until = datetime.now(UTC) + timedelta(days=retention_days, minutes=-5)
+    if retention.retain_until < minimum_retain_until:
+        raise ValidationError("B2 provenance retention expires earlier than required")
+
+    playback_expires_in_seconds = 900
+    playback_url = storage.presign_get(
+        version.b2_key,
+        expires_in=playback_expires_in_seconds,
+    )
     downloaded = playback_bytes if playback_bytes is not None else _download_presigned(playback_url)
     playback_sha256 = hashlib.sha256(downloaded).hexdigest()
     if playback_sha256 != audio_sha256:
@@ -162,13 +185,26 @@ def verify_phase0_proof(
         provenance_b2_key=provenance_ref.manifest_b2_key,
         provenance_sha256=provenance_sha256,
         provenance_size_bytes=provenance_info.size,
-        playback_url=playback_url,
+        retention_mode=retention.mode,
+        retention_retain_until=retention.retain_until,
+        retention_verified=True,
+        elevenlabs_characters_before=elevenlabs_characters_before,
+        elevenlabs_characters_after=elevenlabs_characters_after,
+        elevenlabs_characters_used=max(
+            0,
+            elevenlabs_characters_before - elevenlabs_characters_after,
+        ),
+        playback_url_status="verified_without_printing_bearer_url",
+        playback_expires_in_seconds=playback_expires_in_seconds,
         playback_sha256=playback_sha256,
     )
 
 
 def run_phase0_tts_proof(settings: Settings) -> Phase0ProofReport:
     _require_live_configuration(settings)
+    before_probe, characters_before, free_before = probe_elevenlabs_subscription(settings)
+    if before_probe.auth_status != "authenticated" or not free_before:
+        raise ValidationError("ElevenLabs free quota is not authenticated and confirmed")
     storage = B2ObjectStore(settings)
     jobs = JobDatabase(settings.sqlite_path)
     runner = PipelineRunner(settings, storage, jobs)
@@ -180,7 +216,16 @@ def run_phase0_tts_proof(settings: Settings) -> Phase0ProofReport:
         scene_id=scene_id,
         prompt=PROOF_PROMPT,
     )
-    return verify_phase0_proof(storage, generated)
+    after_probe, characters_after, free_after = probe_elevenlabs_subscription(settings)
+    if after_probe.auth_status != "authenticated" or not free_after:
+        raise ValidationError("ElevenLabs free quota could not be confirmed after generation")
+    return verify_phase0_proof(
+        storage,
+        generated,
+        elevenlabs_characters_before=characters_before,
+        elevenlabs_characters_after=characters_after,
+        retention_days=settings.b2_provenance_retention_days,
+    )
 
 
 def main() -> None:

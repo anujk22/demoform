@@ -218,7 +218,7 @@ def _nvidia_media_model(
         )
 
 
-def _elevenlabs(settings: Settings) -> ProviderPreflight:
+def probe_elevenlabs_subscription(settings: Settings) -> tuple[ProbeResult, int, bool]:
     key = _secret_value(settings.elevenlabs_api_key)
     probe = (
         _get_json("https://api.elevenlabs.io/v1/user/subscription", {"xi-api-key": key})
@@ -235,22 +235,81 @@ def _elevenlabs(settings: Settings) -> ProviderPreflight:
         and remaining > 0
         and str(subscription.get("tier", "")).lower() == "free"
     )
+    return probe, remaining, free
+
+
+def _elevenlabs(settings: Settings) -> ProviderPreflight:
+    key = _secret_value(settings.elevenlabs_api_key)
+    probe, remaining, free = probe_elevenlabs_subscription(settings)
+    subscription = probe.payload if isinstance(probe.payload, dict) else {}
+    voice_probe = (
+        _get_json(
+            f"https://api.elevenlabs.io/v1/voices/{settings.elevenlabs_voice_narrator_a}",
+            {"xi-api-key": key},
+        )
+        if key and settings.elevenlabs_voice_narrator_a
+        else ProbeResult("not_configured", None, "ELEVENLABS_VOICE_NARRATOR_A is not configured.")
+    )
+    models_probe = (
+        _get_json("https://api.elevenlabs.io/v1/models", {"xi-api-key": key})
+        if key
+        else ProbeResult("not_configured", None, "ELEVENLABS_API_KEY is not configured.")
+    )
+    models = (
+        [
+            str(item.get("model_id"))
+            for item in models_probe.payload
+            if isinstance(item, dict) and item.get("model_id")
+        ]
+        if isinstance(models_probe.payload, list)
+        else []
+    )
+    voice = voice_probe.payload if isinstance(voice_probe.payload, dict) else {}
+    free_tier_voice_allowed = not (
+        str(subscription.get("tier", "")).lower() == "free"
+        and str(voice.get("category", "")).lower() == "professional"
+    )
+    required_access = (
+        probe.auth_status == "authenticated"
+        and voice_probe.auth_status == "authenticated"
+        and models_probe.auth_status == "authenticated"
+        and free_tier_voice_allowed
+    )
+    access_detail = (
+        "Configured professional/library voice is unavailable to free-tier API users."
+        if not free_tier_voice_allowed
+        else next(
+            (
+                item.detail
+                for item in (voice_probe, models_probe)
+                if item.auth_status not in {"authenticated", "not_configured"}
+            ),
+            None,
+        )
+    )
     return ProviderPreflight(
         provider="elevenlabs",
         configured=bool(key),
-        auth_status=probe.auth_status,
+        auth_status="authenticated" if required_access else "failed" if key else "not_configured",
         quota_status="free_confirmed" if free else "exhausted" if subscription else "not_exposed",
-        quota_detail=f"Free-tier characters remaining: {remaining}."
-        if subscription
-        else probe.detail,
+        quota_detail=(
+            f"Free-tier characters remaining: {remaining}."
+            + (f" Required access check failed: {access_detail}" if access_detail else "")
+            if subscription
+            else probe.detail
+        ),
         models=[
             ProviderModelStatus(
                 model=settings.elevenlabs_tts_model,
                 capabilities=["tts"],
-                availability_status="unknown"
-                if probe.auth_status == "authenticated"
-                else "not_checked",
-                live_checked=False,
+                availability_status=(
+                    "available"
+                    if required_access and settings.elevenlabs_tts_model in models
+                    else "unavailable"
+                    if models_probe.auth_status == "authenticated"
+                    else "not_checked"
+                ),
+                live_checked=models_probe.auth_status == "authenticated",
             )
         ],
         could_trigger_paid_usage=not free,

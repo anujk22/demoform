@@ -72,11 +72,22 @@ def test_provider_preflight_uses_settings_credentials(monkeypatch) -> None:
 
 def test_elevenlabs_route_requires_only_narrator_a(monkeypatch) -> None:
     def free_subscription(url: str, headers: dict[str, str]) -> ProbeResult:
-        assert url == "https://api.elevenlabs.io/v1/user/subscription"
         assert headers["xi-api-key"] == "elevenlabs-free-key"
+        if url == "https://api.elevenlabs.io/v1/user/subscription":
+            payload: object = {
+                "tier": "free",
+                "character_limit": 10_000,
+                "character_count": 25,
+            }
+        elif url == "https://api.elevenlabs.io/v1/voices/voice-a":
+            payload = {"voice_id": "voice-a", "category": "premade"}
+        elif url == "https://api.elevenlabs.io/v1/models":
+            payload = [{"model_id": "eleven_multilingual_v2"}]
+        else:
+            raise AssertionError(f"unexpected ElevenLabs preflight URL: {url}")
         return ProbeResult(
             "authenticated",
-            {"tier": "free", "character_limit": 10_000, "character_count": 25},
+            payload,
             "Authentication succeeded.",
         )
 
@@ -111,3 +122,66 @@ def test_elevenlabs_route_still_blocks_without_narrator_a(monkeypatch) -> None:
     assert not route.executable
     assert route.spend_guard_decision == "block_unconfigured"
     assert route.reason == "ELEVENLABS_VOICE_NARRATOR_A is required."
+
+
+def test_elevenlabs_route_blocks_key_without_voice_read_permission(monkeypatch) -> None:
+    def restricted_key(url: str, _headers: dict[str, str]) -> ProbeResult:
+        if url.endswith("/user/subscription"):
+            return ProbeResult(
+                "authenticated",
+                {"tier": "free", "character_limit": 10_000, "character_count": 0},
+                "Authentication succeeded.",
+            )
+        if "/voices/" in url:
+            return ProbeResult("failed", None, "missing permission voices_read")
+        return ProbeResult(
+            "authenticated",
+            [{"model_id": "eleven_multilingual_v2"}],
+            "Authentication succeeded.",
+        )
+
+    monkeypatch.setattr("app.preflight._get_json", restricted_key)
+    report = probe_providers(
+        Settings(
+            _env_file=None,
+            elevenlabs_api_key="restricted-key",
+            elevenlabs_voice_narrator_a="voice-a",
+        )
+    )
+
+    provider = next(item for item in report.providers if item.provider == "elevenlabs")
+    route = next(item for item in report.routes if item.route_id == "tts-elevenlabs")
+    assert provider.auth_status == "failed"
+    assert provider.quota_status == "free_confirmed"
+    assert not route.executable
+    assert route.spend_guard_decision == "block_unavailable"
+
+
+def test_elevenlabs_route_blocks_paid_library_voice_on_free_tier(monkeypatch) -> None:
+    def professional_voice(url: str, _headers: dict[str, str]) -> ProbeResult:
+        if url.endswith("/user/subscription"):
+            payload: object = {
+                "tier": "free",
+                "character_limit": 10_000,
+                "character_count": 0,
+            }
+        elif "/voices/" in url:
+            payload = {"voice_id": "voice-a", "category": "professional"}
+        else:
+            payload = [{"model_id": "eleven_multilingual_v2"}]
+        return ProbeResult("authenticated", payload, "Authentication succeeded.")
+
+    monkeypatch.setattr("app.preflight._get_json", professional_voice)
+    report = probe_providers(
+        Settings(
+            _env_file=None,
+            elevenlabs_api_key="free-key",
+            elevenlabs_voice_narrator_a="voice-a",
+        )
+    )
+
+    provider = next(item for item in report.providers if item.provider == "elevenlabs")
+    route = next(item for item in report.routes if item.route_id == "tts-elevenlabs")
+    assert provider.auth_status == "failed"
+    assert "professional/library voice" in provider.quota_detail
+    assert not route.executable
