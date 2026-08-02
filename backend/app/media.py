@@ -73,6 +73,14 @@ class MediaEngine:
         )
         if video is None:
             raise MediaError("uploaded file contains no video stream")
+        audio = next(
+            (
+                stream
+                for stream in payload.get("streams", [])
+                if stream.get("codec_type") == "audio"
+            ),
+            None,
+        )
         duration = float(video.get("duration") or payload.get("format", {}).get("duration") or 0)
         rate = str(video.get("avg_frame_rate") or "0/1").split("/")
         fps = float(rate[0]) / max(float(rate[1]), 1.0)
@@ -82,6 +90,13 @@ class MediaEngine:
             "height": int(video.get("height", 0)),
             "fps": fps,
             "video_codec": video.get("codec_name"),
+            "pixel_format": video.get("pix_fmt"),
+            "audio_codec": audio.get("codec_name") if audio else None,
+            "audio_bitrate_kbps": round(int(audio.get("bit_rate") or 0) / 1000)
+            if audio
+            else None,
+            "audio_channels": int(audio.get("channels") or 0) if audio else None,
+            "audio_sample_rate": int(audio.get("sample_rate") or 0) if audio else None,
             "format_name": payload.get("format", {}).get("format_name", ""),
             "comment": payload.get("format", {}).get("tags", {}).get("comment"),
         }
@@ -104,6 +119,10 @@ class MediaEngine:
                 "yuv420p",
                 "-c:a",
                 "aac",
+                "-ac",
+                "2",
+                "-ar",
+                "48000",
                 "-b:a",
                 "192k",
                 "-movflags",
@@ -327,6 +346,10 @@ class MediaEngine:
                 "yuv420p",
                 "-c:a",
                 "aac",
+                "-ac",
+                "2",
+                "-ar",
+                "48000",
                 "-b:a",
                 "192k",
                 "-movflags",
@@ -336,6 +359,32 @@ class MediaEngine:
             ]
         )
         self._run(command)
+        self.assert_final_render(output)
+
+    def assert_final_render(self, output: Path) -> dict[str, Any]:
+        probe = self.probe(output)
+        expected = {
+            "width": 1920,
+            "height": 1080,
+            "video_codec": "h264",
+            "pixel_format": "yuv420p",
+            "audio_codec": "aac",
+            "audio_channels": 2,
+            "audio_sample_rate": 48000,
+        }
+        failures = [
+            f"{name}={probe.get(name)!r}, expected {value!r}"
+            for name, value in expected.items()
+            if probe.get(name) != value
+        ]
+        if abs(float(probe.get("fps") or 0) - 30) > 0.01:
+            failures.append(f"fps={probe.get('fps')!r}, expected 30")
+        bitrate = int(probe.get("audio_bitrate_kbps") or 0)
+        if not 184 <= bitrate <= 200:
+            failures.append(f"audio_bitrate_kbps={bitrate}, expected 192 (+/- 8)")
+        if failures:
+            raise MediaError("final render invariant failed: " + "; ".join(failures))
+        return probe
 
 
 def temp_directory() -> tempfile.TemporaryDirectory[str]:
