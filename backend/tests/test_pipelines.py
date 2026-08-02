@@ -9,7 +9,7 @@ from app.pipelines import DevelopmentFixtureProvider, LiveVisualAttempt, Pipelin
 from app.storage import LocalObjectStore
 
 
-def test_development_pipeline_has_native_provenance_and_cache_copy(tmp_path: Path) -> None:
+def test_development_pipeline_reuses_global_cache_across_projects(tmp_path: Path) -> None:
     settings = Settings(
         _env_file=None,
         app_env="development",
@@ -20,32 +20,39 @@ def test_development_pipeline_has_native_provenance_and_cache_copy(tmp_path: Pat
     storage = LocalObjectStore(settings.local_storage_path)
     jobs = JobDatabase(settings.sqlite_path)
     runner = PipelineRunner(settings, storage, jobs)
-    project_id = "A" * 22
-    scene_id = "s" + "B" * 21
+    first_project_id = "A" * 22
+    first_scene_id = "s" + "B" * 21
+    second_project_id = "C" * 22
+    second_scene_id = "s" + "D" * 21
 
     first = runner.generate(
         job_id="job-1",
-        project_id=project_id,
-        scene_id=scene_id,
+        project_id=first_project_id,
+        scene_id=first_scene_id,
         track="audio",
         prompt="A short test narration.",
         version=1,
     )
     second = runner.generate(
         job_id="job-2",
-        project_id=project_id,
-        scene_id=scene_id,
+        project_id=second_project_id,
+        scene_id=second_scene_id,
         track="audio",
         prompt="A short test narration.",
-        version=2,
+        version=1,
     )
 
     assert first.version.provenance.pipeline_run_id
     assert storage.head(first.version.provenance.manifest_b2_key)
     assert second.cached_reuse
     assert second.version.b2_key != first.version.b2_key
+    assert second.version.b2_key.startswith(f"projects/{second_project_id}/")
     assert second.version.provenance == first.version.provenance
     assert storage.head(second.version.b2_key)
+    cache_keys = [item.key for item in storage.list("cache/global/")]
+    assert len(cache_keys) == 1
+    assert first_project_id not in cache_keys[0]
+    assert second_project_id not in cache_keys[0]
 
 
 def _route(provider: str, priority: int, capability: str = "image") -> RoutePreflight:

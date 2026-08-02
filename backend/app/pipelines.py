@@ -253,6 +253,44 @@ class PipelineRunner:
         self._media_process_slots = media_process_slots(settings.ffmpeg_concurrency)
 
     @staticmethod
+    def _cache_prefix(
+        capability: str, prompt: str, parameters: dict[str, Any]
+    ) -> str:
+        request_hash = hashlib.sha256(
+            json.dumps(
+                {"capability": capability, "prompt": prompt, "parameters": parameters},
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest()
+        return f"cache/global/{request_hash}/"
+
+    @staticmethod
+    def _cache_object_key(
+        prefix: str,
+        *,
+        capability: str,
+        provider: str,
+        model: str | None,
+        prompt: str,
+        parameters: dict[str, Any],
+    ) -> str:
+        digest = hashlib.sha256(
+            json.dumps(
+                {
+                    "capability": capability,
+                    "provider": provider,
+                    "model": model,
+                    "prompt": prompt,
+                    "parameters": parameters,
+                },
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest()
+        return f"{prefix}{digest}.json"
+
+    @staticmethod
     def _provenance_ref(result: Any, key: str, data: bytes) -> ProvenanceRef:
         return ProvenanceRef(
             manifest_b2_key=key,
@@ -491,15 +529,22 @@ class PipelineRunner:
     ) -> GeneratedAsset:
         capability = capability_override or ("tts" if track == "audio" else "image")
         prompt_hash = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
-        cache_key = hashlib.sha256(
-            json.dumps(
-                {"capability": capability, "prompt": prompt, "voice": voice}, sort_keys=True
-            ).encode()
-        ).hexdigest()
-        cache_object = f"cache/{project_id}/{cache_key}.json"
-        if self.settings.effective_runtime_mode == "demo" and self.storage.head(cache_object):
-            payload, _ = self.storage.get_bytes(cache_object)
-            cached = AssetVersion.model_validate_json(payload)
+        logical_parameters = {"voice": voice} if voice else {}
+        cache_prefix = self._cache_prefix(capability, prompt, logical_parameters)
+        cache_candidates = (
+            self.storage.list(cache_prefix)
+            if self.settings.effective_runtime_mode == "demo"
+            else []
+        )
+        if cache_candidates:
+            cached_items: list[tuple[str, AssetVersion]] = []
+            for item in cache_candidates:
+                payload, _ = self.storage.get_bytes(item.key)
+                cached_items.append((item.key, AssetVersion.model_validate_json(payload)))
+            cache_object, cached = sorted(
+                cached_items,
+                key=lambda item: item[1].provider == DevelopmentFixtureProvider.name,
+            )[0]
             cached_bytes, cached_info = self.storage.get_bytes(cached.b2_key)
             extension = Path(cached.b2_key).suffix
             target_key = (
@@ -526,7 +571,7 @@ class PipelineRunner:
                 free_quota_confirmed=True,
                 reported_cost_usd=0,
                 cache_reuse=True,
-                detail=f"Resolved deterministic cache key {cache_key}.",
+                detail=f"Resolved deterministic cache object {cache_object}.",
             )
             return GeneratedAsset((reused,), attempt_id, True)
 
@@ -551,7 +596,7 @@ class PipelineRunner:
                     prompt=prompt,
                     version=version,
                     voice=voice or "narrator_a",
-                    cache_object=cache_object,
+                    cache_object=cache_prefix,
                     prompt_hash=prompt_hash,
                 )
             if capability in {"image", "video"}:
@@ -566,7 +611,7 @@ class PipelineRunner:
                     prompt=prompt,
                     version=version,
                     capability=visual_capability,
-                    cache_object=cache_object,
+                    cache_object=cache_prefix,
                     prompt_hash=prompt_hash,
                 )
             provider = self._provider(route)
@@ -662,6 +707,14 @@ class PipelineRunner:
             status="succeeded",
             free_quota_confirmed=free,
             reported_cost_usd=reported_cost,
+        )
+        cache_object = self._cache_object_key(
+            cache_prefix,
+            capability=capability,
+            provider=provider_name,
+            model=model,
+            prompt=prompt,
+            parameters=logical_parameters,
         )
         if self.storage.head(cache_object) is None:
             try:
@@ -828,6 +881,15 @@ class PipelineRunner:
             voice=voice,
             cost=AssetCost(amount_usd=cost, source="free_quota"),
         )
+        if cache_object is not None:
+            cache_object = self._cache_object_key(
+                cache_object,
+                capability="tts",
+                provider=route.provider,
+                model=route.model,
+                prompt=prompt,
+                parameters=params,
+            )
         if cache_object is not None and self.storage.head(cache_object) is None:
             try:
                 self.storage.put_bytes(
@@ -920,6 +982,8 @@ class PipelineRunner:
                         scene_id=scene_id,
                         track=track,
                         version=version,
+                        capability=capability,
+                        prompt=prompt,
                         prompt_hash=prompt_hash,
                         cache_object=cache_object,
                         low_confidence=False,
@@ -949,6 +1013,8 @@ class PipelineRunner:
             scene_id=scene_id,
             track=track,
             version=version,
+            capability=capability,
+            prompt=prompt,
             prompt_hash=prompt_hash,
             cache_object=cache_object,
             low_confidence=True,
@@ -1039,6 +1105,8 @@ class PipelineRunner:
         scene_id: str,
         track: Track,
         version: int,
+        capability: Literal["image", "video"],
+        prompt: str,
         prompt_hash: str,
         cache_object: str,
         low_confidence: bool,
@@ -1097,6 +1165,14 @@ class PipelineRunner:
                 amount_usd=attempt.reported_cost_usd,
                 source="free_quota",
             ),
+        )
+        cache_object = self._cache_object_key(
+            cache_object,
+            capability=capability,
+            provider=attempt.route.provider,
+            model=attempt.route.model,
+            prompt=prompt,
+            parameters={},
         )
         if self.storage.head(cache_object) is None:
             try:
