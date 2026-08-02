@@ -217,7 +217,7 @@ def test_tts_provider_errors_retry_then_use_fallback(tmp_path: Path, monkeypatch
         provider_calls.append(route.provider)
         if route.provider == "elevenlabs":
             raise RuntimeError("free-tier provider unavailable")
-        return DevelopmentFixtureProvider()
+        return DevelopmentFixtureProvider(settings.ffmpeg_bin, runner._media_process_slots)
 
     monkeypatch.setattr(runner, "_provider", fake_provider)
     result = runner._generate_live_tts_with_fallback(

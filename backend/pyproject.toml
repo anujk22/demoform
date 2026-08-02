@@ -17,7 +17,6 @@ dependencies = [
   "genblaze-elevenlabs>=0.3.2",
   "genblaze-luma>=0.3.2",
   "httpx>=0.28,<1",
-  "opencv-python-headless>=4.12,<5",
   "Pillow>=11.3,<12",
   "pydantic-settings>=2.10,<3",
   "python-multipart>=0.0.20,<1",

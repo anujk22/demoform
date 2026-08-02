@@ -5,6 +5,9 @@ x-backend: &backend
     context: .
     dockerfile: deployment/Dockerfile.backend
   env_file: ${DEMOFORM_ENV_FILE:-.env}
+  environment:
+    FFMPEG_BIN: /usr/bin/ffmpeg
+    FFPROBE_BIN: /usr/bin/ffprobe
   restart: unless-stopped
   init: true
   volumes:

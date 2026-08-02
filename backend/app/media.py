@@ -2,15 +2,21 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
 import subprocess
 import tempfile
+import threading
+from functools import cache
 from pathlib import Path
 from typing import Any
 
 from app.config import Settings
 from app.errors import MediaError
 from app.models import ProjectSettings, Scene
+
+
+@cache
+def media_process_slots(limit: int) -> threading.BoundedSemaphore:
+    return threading.BoundedSemaphore(limit)
 
 
 def sha256_file(path: Path) -> str:
@@ -23,16 +29,21 @@ def sha256_file(path: Path) -> str:
 
 class MediaEngine:
     def __init__(self, settings: Settings) -> None:
-        self.ffmpeg = shutil.which(settings.ffmpeg_bin) or settings.ffmpeg_bin
-        self.ffprobe = shutil.which(settings.ffprobe_bin) or settings.ffprobe_bin
+        self.ffmpeg = str(settings.ffmpeg_bin)
+        self.ffprobe = str(settings.ffprobe_bin)
+        self._process_slots = media_process_slots(settings.ffmpeg_concurrency)
         self.music_path = settings.music_path
         self.require_music_asset = not settings.fixture_fallback_enabled
 
-    def _run(self, command: list[str]) -> None:
+    def _execute(self, command: list[str]) -> subprocess.CompletedProcess[str]:
         try:
-            result = subprocess.run(command, check=False, capture_output=True, text=True)
+            with self._process_slots:
+                return subprocess.run(command, check=False, capture_output=True, text=True)
         except OSError as exc:
             raise MediaError(f"media command could not start: {exc}") from exc
+
+    def _run(self, command: list[str]) -> None:
+        result = self._execute(command)
         if result.returncode != 0:
             detail = result.stderr[-4000:] or result.stdout[-4000:]
             raise MediaError(f"media command failed ({result.returncode}): {detail}")
@@ -48,10 +59,7 @@ class MediaEngine:
             "json",
             str(path),
         ]
-        try:
-            result = subprocess.run(command, check=False, capture_output=True, text=True)
-        except OSError as exc:
-            raise MediaError(f"ffprobe is unavailable: {exc}") from exc
+        result = self._execute(command)
         if result.returncode != 0:
             raise MediaError(f"ffprobe failed: {result.stderr[-2000:]}")
         payload = json.loads(result.stdout)
@@ -156,7 +164,7 @@ class MediaEngine:
             "json",
             str(path),
         ]
-        result = subprocess.run(command, check=False, capture_output=True, text=True)
+        result = self._execute(command)
         if result.returncode != 0:
             raise MediaError(f"ffprobe audio failed: {result.stderr[-2000:]}")
         duration = float(json.loads(result.stdout).get("format", {}).get("duration") or 0)

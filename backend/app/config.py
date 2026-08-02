@@ -61,8 +61,8 @@ class Settings(BaseSettings):
     worker_poll_seconds: float = 1.0
     generation_concurrency: int = 3
     ffmpeg_concurrency: int = 1
-    ffmpeg_bin: str = "ffmpeg"
-    ffprobe_bin: str = "ffprobe"
+    ffmpeg_bin: Path = Path("/usr/bin/ffmpeg")
+    ffprobe_bin: Path = Path("/usr/bin/ffprobe")
     music_path: Path = Path("backend/assets/music.mp3")
 
     openai_free_credit_confirmed: bool = False
@@ -91,6 +91,20 @@ class Settings(BaseSettings):
     def validate_spend_cap(cls, value: float) -> float:
         if value != 0:
             raise ValueError("Demoform requires MAX_EXTERNAL_SPEND_USD=0")
+        return value
+
+    @field_validator("ffmpeg_concurrency")
+    @classmethod
+    def validate_ffmpeg_concurrency(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("FFMPEG_CONCURRENCY must be at least 1")
+        return value
+
+    @field_validator("ffmpeg_bin", "ffprobe_bin")
+    @classmethod
+    def validate_media_binary_path(cls, value: Path) -> Path:
+        if not value.is_absolute():
+            raise ValueError("media binary paths must be absolute")
         return value
 
     @property

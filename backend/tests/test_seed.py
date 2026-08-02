@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -16,12 +17,18 @@ from app.storage import LocalObjectStore
 
 
 def _service(tmp_path: Path) -> DemoformService:
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if ffmpeg is None or ffprobe is None:
+        pytest.skip("FFmpeg is not installed in the test environment")
     settings = Settings(
         _env_file=None,
         app_env="development",
         use_local_storage=True,
         sqlite_path=tmp_path / "jobs.db",
         local_storage_path=tmp_path / "objects",
+        ffmpeg_bin=Path(ffmpeg),
+        ffprobe_bin=Path(ffprobe),
     )
     storage = LocalObjectStore(settings.local_storage_path)
     jobs = JobDatabase(settings.sqlite_path)

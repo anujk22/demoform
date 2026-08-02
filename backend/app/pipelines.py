@@ -3,9 +3,9 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import shutil
 import subprocess
 import tempfile
+import threading
 import urllib.request
 import wave
 from dataclasses import dataclass
@@ -30,7 +30,7 @@ from pydantic import ValidationError as PydanticValidationError
 from app.config import Settings
 from app.errors import ConflictError, ProviderUnavailableError, SpendGuardError
 from app.jobs import JobDatabase
-from app.media import sha256_file
+from app.media import media_process_slots, sha256_file
 from app.models import (
     AssetCost,
     AssetEvaluation,
@@ -131,6 +131,13 @@ class DevelopmentFixtureProvider(SyncProvider):  # type: ignore[misc]
 
     name = "demoform-development-fixture"
 
+    def __init__(
+        self, ffmpeg_bin: Path, process_slots: threading.BoundedSemaphore
+    ) -> None:
+        super().__init__()
+        self.ffmpeg_bin = str(ffmpeg_bin)
+        self.process_slots = process_slots
+
     def generate(self, step: Any, config: Any = None) -> Any:
         del config
         modality = str(step.modality.value if hasattr(step.modality, "value") else step.modality)
@@ -171,29 +178,27 @@ class DevelopmentFixtureProvider(SyncProvider):  # type: ignore[misc]
             duration = None
         elif modality == "video":
             path = root / "asset.mp4"
-            ffmpeg = shutil.which("ffmpeg")
-            if not ffmpeg:
-                raise ProviderUnavailableError("FFmpeg is required for development fixture video")
-            result = subprocess.run(
-                [
-                    ffmpeg,
-                    "-y",
-                    "-f",
-                    "lavfi",
-                    "-i",
-                    "testsrc2=size=1920x1080:rate=30",
-                    "-t",
-                    "6",
-                    "-c:v",
-                    "libx264",
-                    "-pix_fmt",
-                    "yuv420p",
-                    str(path),
-                ],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            with self.process_slots:
+                result = subprocess.run(
+                    [
+                        self.ffmpeg_bin,
+                        "-y",
+                        "-f",
+                        "lavfi",
+                        "-i",
+                        "testsrc2=size=1920x1080:rate=30",
+                        "-t",
+                        "6",
+                        "-c:v",
+                        "libx264",
+                        "-pix_fmt",
+                        "yuv420p",
+                        str(path),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
             if result.returncode != 0:
                 raise ProviderUnavailableError(
                     f"fixture video render failed: {result.stderr[-1000:]}"
@@ -245,6 +250,7 @@ class PipelineRunner:
         self.settings = settings
         self.storage = storage
         self.jobs = jobs
+        self._media_process_slots = media_process_slots(settings.ffmpeg_concurrency)
 
     @staticmethod
     def _provenance_ref(result: Any, key: str, data: bytes) -> ProvenanceRef:
@@ -530,7 +536,9 @@ class PipelineRunner:
                 raise SpendGuardError(
                     f"no {capability} route has confirmed free quota under MAX_EXTERNAL_SPEND_USD=0"
                 )
-            provider: Any = DevelopmentFixtureProvider()
+            provider: Any = DevelopmentFixtureProvider(
+                self.settings.ffmpeg_bin, self._media_process_slots
+            )
             model = "deterministic-local-v1"
             provider_name = provider.name
             free = True
@@ -1160,24 +1168,25 @@ class PipelineRunner:
             source = root / "asset.mp4"
             source.write_bytes(video)
             pattern = root / "frame_%02d.jpg"
-            completed = subprocess.run(
-                [
-                    self.settings.ffmpeg_bin,
-                    "-hide_banner",
-                    "-loglevel",
-                    "error",
-                    "-i",
-                    str(source),
-                    "-vf",
-                    "fps=1/2,scale=1280:-2",
-                    "-frames:v",
-                    "3",
-                    str(pattern),
-                ],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            with self._media_process_slots:
+                completed = subprocess.run(
+                    [
+                        str(self.settings.ffmpeg_bin),
+                        "-hide_banner",
+                        "-loglevel",
+                        "error",
+                        "-i",
+                        str(source),
+                        "-vf",
+                        "fps=1/2,scale=1280:-2",
+                        "-frames:v",
+                        "3",
+                        str(pattern),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
             if completed.returncode != 0:
                 raise ProviderUnavailableError(
                     f"failed to extract b-roll evaluation frames: {completed.stderr.strip()}"
@@ -1213,7 +1222,9 @@ class PipelineRunner:
                 preflight=False,
             )
             .step(
-                DevelopmentFixtureProvider(),
+                DevelopmentFixtureProvider(
+                    self.settings.ffmpeg_bin, self._media_process_slots
+                ),
                 model="deterministic-local-v1",
                 prompt=encoded,
                 modality=Modality.TEXT,
@@ -1303,7 +1314,9 @@ class PipelineRunner:
                 preflight=False,
             )
             .step(
-                DevelopmentFixtureProvider(),
+                DevelopmentFixtureProvider(
+                    self.settings.ffmpeg_bin, self._media_process_slots
+                ),
                 model="deterministic-local-evaluator-v1",
                 prompt=score_payload,
                 modality=Modality.TEXT,

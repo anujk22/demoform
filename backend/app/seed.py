@@ -25,7 +25,7 @@ def _sample_probe(service: DemoformService, path: Path) -> None:
         raise ValidationError("final seed recording must be exactly 1920x1080")
     marker = subprocess.run(
         [
-            service.settings.ffprobe_bin,
+            str(service.settings.ffprobe_bin),
             "-v",
             "error",
             "-show_entries",
