@@ -109,7 +109,8 @@ class ManifestRepository:
     def recover_projects(self) -> list[ProjectManifest]:
         manifests: list[ProjectManifest] = []
         for item in self.storage.list("projects"):
-            if not item.key.endswith("/manifest.json"):
+            parts = item.key.split("/")
+            if len(parts) != 3 or parts[0] != "projects" or parts[2] != "manifest.json":
                 continue
             payload, _ = self.storage.get_bytes(item.key)
             manifests.append(ProjectManifest.model_validate_json(payload))
