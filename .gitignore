@@ -45,6 +45,8 @@ frontend/node_modules/
 frontend/dist/
 packaging/build/
 packaging/dist/
+desktop/node_modules/
+desktop/out/
 coverage/
 
 # The final judge recording is supplied by a human and may be large/private.

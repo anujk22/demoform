@@ -3,7 +3,8 @@ set -eu
 
 repository_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
-npm --prefix "$repository_root/frontend" run build
+VITE_API_BASE_URL= VITE_USE_FIXTURES=false VITE_SEEDED_PROJECT_ID= \
+  npm --prefix "$repository_root/frontend" run build
 uv run --project "$repository_root/backend" --with pyinstaller \
   pyinstaller \
   --noconfirm \

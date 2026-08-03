@@ -1,4 +1,5 @@
 from pathlib import Path
+from shutil import which
 
 from PyInstaller.utils.hooks import collect_all
 
@@ -10,6 +11,12 @@ datas = [
 ]
 binaries = []
 hiddenimports = []
+
+for executable_name in ("ffmpeg", "ffprobe"):
+    executable_path = which(executable_name)
+    if executable_path is None:
+        raise SystemExit(f"{executable_name} is required to build the desktop sidecar")
+    binaries.append((executable_path, "bin"))
 
 for package in (
     "genblaze_core",

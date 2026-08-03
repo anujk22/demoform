@@ -1,0 +1,15 @@
+{
+  "name": "demoform-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Demoform desktop shell",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "package": "node package.js"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.0.4",
+    "electron": "^43.2.0"
+  }
+}
