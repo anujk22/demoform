@@ -4,10 +4,12 @@ import type { Runtime, RuntimeLabel } from '../hooks/useRuntime';
 import { useEscape } from '../hooks/useEscape';
 import { Panel } from './ui';
 
+/* LIVE is a blue chop, because it is the verifiable claim. FIXTURE is drawn
+   unexposed: hatched and colourless, never mistakable for a real result. */
 const tones: Record<RuntimeLabel, string> = {
-  LIVE: 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]',
-  LOCAL: 'border-[var(--border-strong)] bg-[var(--panel)] text-[var(--muted)]',
-  FIXTURE: 'border-[var(--warning)]/40 bg-[var(--warning-soft)] text-[var(--warning)]',
+  LIVE: 'bg-[var(--chop-wash)] text-[var(--chop)] shadow-[inset_0_0_0_1px_var(--chop)]',
+  LOCAL: 'bg-[var(--paper-sunk)] text-[var(--ink-soft)] shadow-[inset_0_0_0_1px_var(--rule-strong)]',
+  FIXTURE: 'unexposed bg-[var(--paper-sunk)] text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--ink)]',
 };
 
 const summaries: Record<RuntimeLabel, string> = {
@@ -39,13 +41,13 @@ export function RuntimeChip({ runtime }: { runtime: Runtime }) {
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label={`Runtime mode: ${runtime.label}. ${summaries[runtime.label]}`}
-        className={`flex h-6 items-center gap-1.5 rounded-[3px] border px-1.5 text-[11px] font-semibold tracking-[0.06em] transition-colors ${tones[runtime.label]}`}
+        className={`flex h-6 items-center gap-1.5 px-1.5 font-[Archivo,Inter,sans-serif] text-[10.5px] font-bold uppercase tracking-[0.12em] transition-[background-color] ${tones[runtime.label]}`}
       >
         {runtime.label}
         <ChevronDown size={11} className={`transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="overlay-in absolute left-1/2 top-8 z-40 w-[292px] -translate-x-1/2 rounded border border-[var(--border-strong)] bg-[var(--panel)] p-3.5">
+        <div className="overlay-in sheet absolute left-1/2 top-8 z-40 w-[292px] -translate-x-1/2 p-3.5">
           <p className="text-[12px] leading-5 text-[var(--ink)]">{summaries[runtime.label]}</p>
           <RuntimeRows runtime={runtime} className="mt-3" />
         </div>
@@ -54,15 +56,15 @@ export function RuntimeChip({ runtime }: { runtime: Runtime }) {
   );
 }
 
-/** The same disclosure as a persistent inspector panel. */
+/** The same disclosure as a persistent inspector sheet. */
 export function RuntimePanel({ runtime }: { runtime: Runtime }) {
   return (
     <Panel
       title="Runtime"
-      aside={<span className={`rounded-[3px] border px-1.5 text-[11px] font-semibold tracking-[0.06em] ${tones[runtime.label]}`}>{runtime.label}</span>}
-      bodyClassName="space-y-2 p-4"
+      aside={<span className={`px-1.5 font-[Archivo,Inter,sans-serif] text-[10.5px] font-bold uppercase tracking-[0.12em] ${tones[runtime.label]}`}>{runtime.label}</span>}
+      bodyClassName="space-y-2 p-3"
     >
-      <p className="text-[12px] leading-5 text-[var(--muted)]">{summaries[runtime.label]}</p>
+      <p className="text-[12px] leading-5 text-[var(--ink-soft)]">{summaries[runtime.label]}</p>
       <RuntimeRows runtime={runtime} />
     </Panel>
   );
@@ -77,11 +79,11 @@ function RuntimeRows({ runtime, className = '' }: { runtime: Runtime; className?
     ['Retention', runtime.retention],
   ];
   return (
-    <dl className={`space-y-2 border-t border-[var(--border)] pt-3 ${className}`}>
+    <dl className={`ruled border-t border-[var(--rule)] ${className}`}>
       {rows.map(([term, value]) => (
-        <div key={term} className="flex items-baseline justify-between gap-3">
-          <dt className="text-[11px] text-[var(--faint)]">{term}</dt>
-          <dd className="max-w-[62%] text-right text-[11px] leading-4 text-[var(--ink)]">{value}</dd>
+        <div key={term} className="flex items-baseline justify-between gap-3 py-1.5">
+          <dt className="label">{term}</dt>
+          <dd className="meta max-w-[62%] text-right leading-4 text-[var(--ink)]">{value}</dd>
         </div>
       ))}
     </dl>

@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
-import { FileVideo2, UploadCloud, X } from 'lucide-react';
+import { FileVideo2, X } from 'lucide-react';
 import { useNavigate } from '../router';
 import { api } from '../api';
 import { Button, ErrorBanner, Field, Header } from '../components/ui';
 import { RuntimeChip } from '../components/runtime';
+import { Projector } from '../components/projector';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useRuntime } from '../hooks/useRuntime';
 import { useAppStore } from '../store';
@@ -64,83 +65,89 @@ export function NewProjectPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg)]">
-      <Header backTo="/" title="New project" center={<RuntimeChip runtime={runtime} />} />
+    <div className="flex min-h-screen flex-col bg-[var(--paper)]">
+      <Header backTo="/" title="Load the stock" subtitle={<span className="meta text-[var(--ink-faint)]">step 1 of 3</span>} center={<RuntimeChip runtime={runtime} />} />
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
-      <main className="mx-auto max-w-5xl px-4 py-12 md:px-6 md:py-16">
-        <div className="mb-10 max-w-[62ch]">
-          <p className="label mb-3">Step 1 of 3 · load the stock</p>
-          <h1 className="display text-[clamp(2rem,4.4vw,3.1rem)] text-[var(--ink)]">
-            Build a cut from your recording
-          </h1>
-          <p className="mt-4 text-[14px] leading-7 text-[var(--muted)]">
-            Demoform keeps your real product footage at the centre and builds narration, cards, and backgrounds around it.
-          </p>
-        </div>
 
-        <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
-          <section aria-labelledby="recording-heading">
-            <h2 id="recording-heading" className="label mb-2">Screen recording</h2>
-            {/* The gate. Cold channel throughout, because everything that passes
-                through it is the user's own footage. */}
-            <div className="overflow-hidden rounded border border-[var(--border)] bg-[var(--surface)]">
-              <div className="sprocket h-3.5 border-b border-[var(--border)]" aria-hidden="true" />
-              {file ? (
-                <div className="flex min-h-[188px] flex-col justify-between p-4">
-                  <div className="flex items-start gap-3">
-                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded border border-[var(--source)]/40 bg-[var(--source-soft)] text-[var(--source-ink)]"><FileVideo2 size={18} /></div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-medium text-[var(--ink)]">{file.name}</p>
-                      <p className="meta mt-1.5 text-[var(--source-ink)]">{(file.size / 1024 / 1024).toFixed(1)} MB · ready to analyse</p>
-                    </div>
-                    <button aria-label="Remove this recording" className="rounded p-1 text-[var(--muted)] transition-colors hover:bg-[var(--panel)] hover:text-[var(--ink)]" onClick={() => setFile(null)}><X size={16} /></button>
-                  </div>
-                  <div className="mt-4">
-                    <div className="media-void h-8 rounded-sm shadow-[inset_0_0_0_1px_var(--source-soft),inset_0_-20px_24px_-20px_var(--source)]" />
-                    <button className="mt-3 text-[12px] font-medium text-[var(--source-ink)] hover:text-[var(--ink)]" onClick={() => inputRef.current?.click()}>Choose a different file</button>
+      {/* The gate on the left holds the material; the bench on the right holds
+          the direction. Ingestion reads as threading a machine, not as a form
+          with an upload box bolted on top of it. */}
+      <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <section aria-label="Recording gate" className="on-plate relative flex min-h-[340px] flex-col bg-[var(--plate-deep)]">
+          <input ref={inputRef} type="file" hidden accept="video/mp4,video/webm,video/quicktime,.mov" onChange={(event) => chooseFile(event.target.files?.[0])} />
+
+          {file ? (
+            <>
+              <div className="relative min-h-0 flex-1 overflow-hidden">
+                <Projector kind="footage" seed={file.size % 7} progress={0.4} playing={false} />
+                <div className="pointer-events-none absolute inset-0 flex items-end p-5 md:p-7">
+                  <div>
+                    <p className="label" style={{ color: 'var(--source-lit)' }}>Threaded</p>
+                    <p className="display mt-2 max-w-[22ch] truncate text-[clamp(1.3rem,2.6vw,2rem)] uppercase text-[var(--plate-ink)]">{file.name}</p>
                   </div>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  className={`flex min-h-[188px] w-full flex-col items-center justify-center px-6 text-center transition-[background-color,box-shadow] duration-200 ${dragging
-                    ? 'bg-[var(--source-soft)] shadow-[inset_0_0_60px_-20px_var(--source)]'
-                    : 'media-void hover:bg-[var(--panel)]'}`}
-                  onClick={() => inputRef.current?.click()}
-                  onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(event) => { event.preventDefault(); setDragging(false); chooseFile(event.dataTransfer.files[0]); }}
-                >
-                  <UploadCloud size={24} className={dragging ? 'text-[var(--source)]' : 'text-[var(--faint)]'} />
-                  <span className="mt-4 text-[13px] font-medium text-[var(--ink)]">Drop a recording, or choose a file</span>
-                  <span className="meta mt-1.5 text-[var(--faint)]">MP4 · WEBM · MOV · MAX 500 MB · 10 MIN</span>
+              </div>
+              <dl className="ruled shrink-0 border-t border-[var(--plate-rule)] px-5 py-1 [&>*]:border-[var(--plate-rule)] md:px-7">
+                {[
+                  ['Size', `${(file.size / 1024 / 1024).toFixed(1)} MB`],
+                  ['Type', file.type || 'video'],
+                  ['State', 'ready to analyse'],
+                ].map(([term, value]) => (
+                  <div key={term} className="flex items-baseline justify-between gap-4 py-2">
+                    <dt className="label">{term}</dt>
+                    <dd className="meta text-[var(--source-lit)]">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="flex shrink-0 items-center gap-2 border-t border-[var(--plate-rule)] px-5 py-3 md:px-7">
+                <button className="text-[12px] font-medium text-[var(--plate-soft)] underline-offset-4 hover:text-[var(--plate-ink)] hover:underline" onClick={() => inputRef.current?.click()}>
+                  Thread a different file
                 </button>
-              )}
-              <div className="sprocket h-3.5 border-t border-[var(--border)]" aria-hidden="true" />
-            </div>
-            <input ref={inputRef} type="file" hidden accept="video/mp4,video/webm,video/quicktime,.mov" onChange={(event) => chooseFile(event.target.files?.[0])} />
+                <button aria-label="Remove this recording" className="ml-auto grid h-7 w-7 place-items-center text-[var(--plate-faint)] hover:text-[var(--plate-ink)]" onClick={() => setFile(null)}>
+                  <X size={16} />
+                </button>
+              </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              className={`gate flex min-h-0 flex-1 flex-col items-center justify-center px-6 text-center transition-[box-shadow] duration-200 ${dragging ? 'shadow-[inset_0_0_0_3px_var(--source-lit)]' : ''}`}
+              onClick={() => inputRef.current?.click()}
+              onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(event) => { event.preventDefault(); setDragging(false); chooseFile(event.dataTransfer.files[0]); }}
+            >
+              <FileVideo2 size={26} className={dragging ? 'text-[var(--source-lit)]' : 'text-[var(--plate-faint)]'} />
+              <span className="display mt-5 text-[clamp(1.1rem,2.2vw,1.7rem)] uppercase text-[var(--plate-ink)]">Drop a screen recording</span>
+              <span className="mt-2 text-[13px] text-[var(--plate-soft)]">or click to open the gate</span>
+              <span className="meta mt-6 text-[var(--plate-faint)]">MP4 · WEBM · MOV · MAX 500 MB · 10 MIN</span>
+            </button>
+          )}
 
-            <ol className="mt-8 space-y-4">
-              {steps.map(([name, detail], index) => (
-                <li key={name} className="flex gap-4 border-t border-[var(--border)] pt-4">
-                  <span className="slate w-8 shrink-0 text-[26px] text-[var(--border-strong)]">{String(index + 1).padStart(2, '0')}</span>
-                  <span className="text-[12px] leading-5 text-[var(--muted)]"><span className="font-medium text-[var(--ink)]">{name}. </span>{detail}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
+          {/* Perforation rails. The plate reads as a strip held in a machine. */}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-2 w-1.5 bg-[repeating-linear-gradient(to_bottom,var(--plate-rule)_0_10px,transparent_10px_24px)]" />
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2 w-1.5 bg-[repeating-linear-gradient(to_bottom,var(--plate-rule)_0_10px,transparent_10px_24px)]" />
+        </section>
 
-          <section className="space-y-5">
-            <Field label="Direction" hint="Required">
+        <section aria-label="Direction" className="flex flex-col border-t border-[var(--ink)] px-5 py-8 md:px-8 md:py-10 lg:border-l lg:border-t-0">
+          <div className="max-w-[52ch]">
+            <h1 className="display text-[clamp(1.5rem,2.8vw,2.2rem)] uppercase text-[var(--ink)]">Direct the cut</h1>
+            <p className="mt-3 text-[14px] leading-7 text-[var(--ink-soft)]">
+              Demoform keeps your real product footage at the centre and builds narration, cards, and backgrounds around it. Nothing is generated until you approve the scene plan.
+            </p>
+          </div>
+
+          <div className="mt-8 space-y-6">
+            <Field label="Direction" hint="required">
               <textarea
-                className="control min-h-[148px] resize-y leading-6"
+                className="control min-h-[136px] resize-y leading-6"
                 value={prompt}
                 onChange={(event) => setPrompt(event.target.value)}
                 placeholder="Energetic and concise. Focus on the dashboard and the export flow."
                 maxLength={4000}
               />
             </Field>
-            <Field label="Notes about the footage" hint="Optional">
+            <Field label="Notes about the footage" hint="optional">
               <textarea
                 className="control min-h-24 resize-y leading-6"
                 value={notes}
@@ -149,16 +156,25 @@ export function NewProjectPage() {
                 maxLength={4000}
               />
             </Field>
-            <div className="border-t border-[var(--border)] pt-5">
-              <Button variant="primary" className="h-10 w-full" loading={busy} onClick={submit}>
-                {busy ? 'Analysing recording' : 'Analyse recording'}
-              </Button>
-              <p className="mt-3 text-center text-[12px] leading-5 text-[var(--muted)]">
-                Nothing is generated until you approve the scene plan.
-              </p>
-            </div>
-          </section>
-        </div>
+          </div>
+
+          <div className="mt-8 border-t border-[var(--ink)] pt-5">
+            <Button variant="primary" className="h-11 w-full text-[14px]" loading={busy} onClick={submit}>
+              {busy ? 'Analysing recording' : 'Analyse recording'}
+            </Button>
+          </div>
+
+          <ol className="ruled mt-8 border-t border-[var(--rule)]">
+            {steps.map(([name, detail], index) => (
+              <li key={name} className="flex gap-4 py-3">
+                <span className={`slate w-8 shrink-0 text-[24px] ${index === 0 ? 'text-[var(--ink)]' : 'text-[var(--ink-faint)]'}`}>{String(index + 1).padStart(2, '0')}</span>
+                <span className="text-[12px] leading-5 text-[var(--ink-soft)]">
+                  <span className="font-medium text-[var(--ink)]">{name}. </span>{detail}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
       </main>
     </div>
   );

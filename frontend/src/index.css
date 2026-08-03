@@ -11,8 +11,8 @@
   src: url('/fonts/inter-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
-/* Compressed grotesque. Carries every structural numeral and title, the way a
-   broadcast slate is set. Blocking, because the UI is now built on it. */
+/* Compressed grotesque. Sets the film-lab register: slate numerals, lane names,
+   sheet headers. Blocking, because the structure is built on it. */
 @font-face {
   font-family: 'Archivo';
   font-style: normal;
@@ -32,188 +32,245 @@
 }
 
 /*
- * Dichroic system. One rule carries the whole interface:
- *   warm coral = made by a machine
- *   cold cyan  = your real recording, and output verified against it
- * Amber and red are reserved for conditions, never for content.
+ * ── Bench and plate ──────────────────────────────────────────────────
+ *
+ * Two grounds, and which one a thing sits on is information:
+ *
+ *   PAPER  a lit bench. Records, sheets, forms, metadata, controls.
+ *   PLATE  true black. Every surface where an image actually lives.
+ *
+ * Three marks, and nothing else carries meaning:
+ *
+ *   VERMILION  a machine made this. Stamped like a lab correction.
+ *   GRAPHITE   your own recording. Real material is left unmarked.
+ *   BLUE CHOP  a verified immutable fact: hash, run id, stored object.
+ *
+ * Amber and oxblood are conditions, never content. Fixture material is
+ * drawn UNEXPOSED — hatched and colourless — so stand-in data can never
+ * be mistaken for a provider result.
  */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  background: oklch(0.09 0.004 250);
-  color: oklch(0.95 0.004 250);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 
-  --bg: oklch(0.09 0.004 250);
-  --bg-deep: oklch(0.055 0.004 250);
-  --surface: oklch(0.132 0.005 250);
-  --panel: oklch(0.172 0.006 250);
-  --panel-hover: oklch(0.212 0.008 250);
-  --border: oklch(0.255 0.007 250);
-  --border-strong: oklch(0.36 0.01 250);
-  --ink: oklch(0.95 0.004 250);
-  --muted: oklch(0.72 0.008 250);
-  --faint: oklch(0.58 0.01 250);
+  /* Paper. */
+  --paper: oklch(0.957 0.007 85);
+  --paper-sunk: oklch(0.921 0.009 82);
+  --paper-raised: oklch(0.986 0.004 88);
+  --rule: oklch(0.815 0.012 78);
+  --rule-strong: oklch(0.63 0.016 72);
+  --ink: oklch(0.235 0.013 62);
+  --ink-soft: oklch(0.455 0.013 66);
+  --ink-faint: oklch(0.615 0.013 70);
 
-  /* Generated. */
-  --signal: oklch(0.66 0.194 36);
-  --signal-hot: oklch(0.72 0.19 40);
-  --signal-soft: oklch(0.27 0.085 36);
-  --signal-ink: oklch(0.83 0.115 38);
+  /* Plate: the image surface. */
+  --plate: oklch(0.148 0.005 255);
+  --plate-deep: oklch(0.082 0.004 255);
+  --plate-ink: oklch(0.945 0.003 255);
+  --plate-soft: oklch(0.74 0.006 255);
+  --plate-faint: oklch(0.55 0.008 255);
+  --plate-rule: oklch(0.305 0.008 255);
 
-  /* Yours: source footage, and output verified against it. */
-  --source: oklch(0.79 0.126 203);
-  --source-soft: oklch(0.26 0.055 203);
-  --source-ink: oklch(0.86 0.09 203);
+  /* Mark: machine work. */
+  --mark: oklch(0.575 0.215 30);
+  --mark-ink: oklch(0.495 0.198 30);
+  --mark-lit: oklch(0.705 0.192 34);
+  --mark-wash: oklch(0.932 0.048 42);
 
-  --warning: oklch(0.83 0.145 82);
-  --warning-soft: oklch(0.24 0.05 82);
-  --error: oklch(0.68 0.2 25);
-  --error-soft: oklch(0.24 0.062 25);
+  /* Chop: verified, immutable, stored. */
+  --chop: oklch(0.455 0.152 258);
+  --chop-lit: oklch(0.735 0.125 250);
+  --chop-wash: oklch(0.932 0.036 258);
 
-  /* The primary action belongs to the generated channel. */
-  --primary: var(--signal);
-  --primary-hover: var(--signal-hot);
-  --primary-soft: var(--signal-soft);
-  --primary-ink: var(--signal-ink);
-  --accent: var(--source);
-  --accent-soft: var(--source-soft);
+  /* Source: your recording. Unmarked on paper, silver on plate. */
+  --source-lit: oklch(0.865 0.005 255);
+
+  --warn: oklch(0.575 0.135 68);
+  --warn-wash: oklch(0.935 0.062 82);
+  --fail: oklch(0.505 0.19 27);
+  --fail-wash: oklch(0.925 0.055 27);
+
+  /* Compatibility aliases. The desktop shell paints its titlebar with
+     var(--bg); keeping the name means no change to the Electron shell. */
+  --bg: var(--paper);
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-tactile: cubic-bezier(0.34, 1.4, 0.5, 1);
-  --dur: 160ms;
+  --dur: 150ms;
 }
 
 * { box-sizing: border-box; }
-html { min-width: 320px; background: var(--bg); }
-body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--bg); }
+html { min-width: 320px; background: var(--paper); }
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+}
 button, input, textarea, select { font: inherit; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-::selection { background: var(--signal-soft); color: var(--ink); }
+::selection { background: var(--mark-wash); color: var(--ink); }
 
 :focus-visible {
-  outline: 2px solid var(--signal);
+  outline: 2px solid var(--chop);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: 1px;
 }
 
-.scrollbar-thin { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
-.scrollbar-thin::-webkit-scrollbar { height: 10px; width: 10px; }
+/* Anything sitting on the plate flips its own focus ring so it stays visible. */
+.on-plate :focus-visible { outline-color: var(--chop-lit); }
+
+.scrollbar-thin { scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent; }
+.scrollbar-thin::-webkit-scrollbar { height: 9px; width: 9px; }
 .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
-.scrollbar-thin::-webkit-scrollbar-thumb { background: var(--border-strong); border: 3px solid transparent; background-clip: padding-box; border-radius: 6px; }
-.scrollbar-thin::-webkit-scrollbar-thumb:hover { background: var(--faint); background-clip: padding-box; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: var(--rule-strong); border: 3px solid transparent; background-clip: padding-box; border-radius: 5px; }
+.scrollbar-thin::-webkit-scrollbar-thumb:hover { background: var(--ink-faint); background-clip: padding-box; }
+.on-plate .scrollbar-thin { scrollbar-color: var(--plate-rule) transparent; }
+.on-plate .scrollbar-thin::-webkit-scrollbar-thumb { background: var(--plate-rule); background-clip: padding-box; }
 
 /* ── Type ───────────────────────────────────────────────────────────── */
 
-/* Micro label: section headers, lane headers, field eyebrows. */
+/* Micro label: sheet headers, lane names, field eyebrows. */
 .label {
   font-family: Archivo, Inter, sans-serif;
-  font-size: 11px;
+  font-size: 10.5px;
   line-height: 1rem;
   font-weight: 700;
-  font-stretch: 84%;
-  letter-spacing: 0.11em;
+  font-stretch: 82%;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
-  color: var(--faint);
+  color: var(--ink-faint);
 }
+.on-plate .label { color: var(--plate-faint); }
 
-/* Identifier and numeric metadata: timecodes, hashes, keys, run ids. */
+/* Identifier and numeric fact: timecodes, hashes, keys, run ids, cost. */
 .meta {
   font-family: SFMono-Regular, Consolas, 'Liberation Mono', monospace;
   font-size: 11px;
   line-height: 1rem;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.012em;
 }
 
-/* Structural headline, set the way a slate is stencilled. */
+/* Structural heading. Used sparingly: a sheet has a title, not a billboard. */
 .display {
   font-family: Archivo, Inter, sans-serif;
-  font-weight: 800;
-  font-stretch: 74%;
-  line-height: 0.86;
-  letter-spacing: -0.025em;
-  text-transform: uppercase;
+  font-weight: 700;
+  font-stretch: 78%;
+  line-height: 0.94;
+  letter-spacing: -0.018em;
 }
 
-/* Scene ordinals and counts. The app's signature numeral. */
+/* Scene ordinals and counts. The product's signature numeral. */
 .slate {
   font-family: Archivo, Inter, sans-serif;
   font-weight: 800;
-  font-stretch: 68%;
+  font-stretch: 66%;
   font-variant-numeric: tabular-nums;
   line-height: 0.8;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.045em;
 }
 
-/* ── Surfaces ───────────────────────────────────────────────────────── */
+/* ── Grounds ────────────────────────────────────────────────────────── */
 
-/* Film perforation rail. Marks an edge as a strip of stock, not a card border. */
-.sprocket {
-  background-image: radial-gradient(circle at center, var(--border) 0 1.7px, transparent 1.8px);
-  background-size: 15px 15px;
-  background-position: center;
-  background-repeat: repeat-x;
+/* The plate. Every image surface in the product opens one of these. */
+.plate {
+  background: var(--plate);
+  color: var(--plate-ink);
+}
+.plate-deep {
+  background: var(--plate-deep);
+  color: var(--plate-ink);
 }
 
-/* Absence of media: a fine rule grid reads as an empty frame. */
-.media-void {
-  background-color: oklch(0.115 0.004 250);
+/* Absence of image on the plate: a fine register grid reads as an empty gate. */
+.gate {
+  background-color: var(--plate-deep);
   background-image:
-    linear-gradient(to right, oklch(0.16 0.005 250) 1px, transparent 1px),
-    linear-gradient(to bottom, oklch(0.16 0.005 250) 1px, transparent 1px);
-  background-size: 28px 28px;
+    linear-gradient(to right, oklch(0.20 0.005 255) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0.20 0.005 255) 1px, transparent 1px);
+  background-size: 26px 26px;
 }
 
-/* Emulsion grain. One fixed layer over the whole window so surfaces read as
-   stock rather than flat fill. Decorative and pointer-transparent. */
+/* Unexposed: material that never went through a provider. Colourless by
+   construction, so a fixture can never be read as a real result. */
+.unexposed {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 5px,
+    color-mix(in oklab, currentColor 22%, transparent) 5px 6px
+  );
+}
+
+/* Sheet: the primary paper surface. Ruled, not boxed — no card borders. */
+.sheet {
+  background: var(--paper-raised);
+  border-top: 1px solid var(--ink);
+  box-shadow: 0 1px 0 var(--rule), 0 12px 26px -22px oklch(0.3 0.02 60 / 0.55);
+}
+
+/* Ruled row. The repeating unit of every record in the product. */
+.ruled > * + * { border-top: 1px solid var(--rule); }
+
+/* Paper tooth. One fixed layer so the bench reads as stock, not as flat fill. */
 body::after {
   content: '';
   position: fixed;
-  inset: -12%;
+  inset: 0;
   z-index: 9999;
   pointer-events: none;
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  animation: grain-shift 900ms steps(4) infinite;
-}
-@keyframes grain-shift {
-  0% { transform: translate(0, 0); }
-  25% { transform: translate(-2%, 1.5%); }
-  50% { transform: translate(1.5%, -1%); }
-  75% { transform: translate(-1%, -2%); }
-  100% { transform: translate(0, 0); }
+  opacity: 0.5;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
 }
 
 /* ── Controls ───────────────────────────────────────────────────────── */
 
+/* Fields are ruled slots on the bench, not boxes floating on it. */
 .control {
   min-height: 2.25rem;
   width: 100%;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg-deep);
+  border: 0;
+  border-bottom: 1px solid var(--rule-strong);
+  border-radius: 0;
+  background: var(--paper-sunk);
   color: var(--ink);
   padding: 0.5rem 0.625rem;
   font-size: 13px;
-  line-height: 1.25rem;
+  line-height: 1.3rem;
   transition: border-color var(--dur) var(--ease-out), background var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
 }
-.control:hover:not(:disabled) { border-color: var(--border-strong); }
-.control:focus { border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal-soft); outline: none; }
-.control::placeholder { color: var(--faint); }
+.control:hover:not(:disabled) { background: oklch(0.905 0.011 82); }
+.control:focus {
+  border-color: var(--chop);
+  background: var(--paper-raised);
+  box-shadow: inset 0 -2px 0 var(--chop);
+  outline: none;
+}
+.control::placeholder { color: var(--ink-faint); }
 .control:disabled { opacity: 0.5; }
+
+.on-plate .control {
+  background: var(--plate-deep);
+  border-bottom-color: var(--plate-rule);
+  color: var(--plate-ink);
+}
+.on-plate .control:hover:not(:disabled) { background: oklch(0.115 0.004 255); }
+.on-plate .control:focus { background: var(--plate-deep); border-color: var(--chop-lit); box-shadow: inset 0 -2px 0 var(--chop-lit); }
+.on-plate .control::placeholder { color: var(--plate-faint); }
 
 select.control {
   appearance: none;
-  padding-right: 1.75rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999089' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  padding-right: 1.6rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a8078' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 0.5rem center;
+  background-position: right 0.4rem center;
 }
 
 input[type='checkbox'] {
@@ -221,47 +278,48 @@ input[type='checkbox'] {
   flex: none;
   width: 1rem;
   height: 1rem;
-  border: 1px solid var(--border-strong);
-  border-radius: 3px;
-  background: var(--bg-deep);
+  border: 1px solid var(--rule-strong);
+  border-radius: 0;
+  background: var(--paper-raised);
   transition: border-color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out), transform var(--dur) var(--ease-tactile);
 }
-input[type='checkbox']:hover:not(:disabled) { border-color: var(--faint); }
-input[type='checkbox']:active:not(:disabled) { transform: scale(0.88); }
+input[type='checkbox']:hover:not(:disabled) { border-color: var(--ink-soft); }
+input[type='checkbox']:active:not(:disabled) { transform: scale(0.86); }
 input[type='checkbox']:checked {
-  border-color: var(--signal);
-  background: var(--signal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6L9 17l-5-5'/%3E%3C/svg%3E") center / 11px no-repeat;
+  border-color: var(--mark);
+  background: var(--mark) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6L9 17l-5-5'/%3E%3C/svg%3E") center / 11px no-repeat;
 }
 input[type='checkbox']:disabled { opacity: 0.45; }
+.on-plate input[type='checkbox'] { background: var(--plate-deep); border-color: var(--plate-rule); }
 
 .range {
   appearance: none;
   width: 100%;
   height: 2px;
-  border-radius: 2px;
-  background: var(--border-strong);
+  border-radius: 0;
+  background: var(--rule-strong);
 }
 .range::-webkit-slider-thumb {
   appearance: none;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  border: 2px solid var(--ink);
-  background: var(--signal);
+  width: 12px;
+  height: 12px;
+  border-radius: 0;
+  border: 1px solid var(--ink);
+  background: var(--paper-raised);
   transition: transform var(--dur) var(--ease-tactile);
 }
-.range:active::-webkit-slider-thumb { transform: scale(1.3); }
+.range:active::-webkit-slider-thumb { transform: scale(1.25); }
 .range::-moz-range-thumb {
   width: 11px;
   height: 11px;
-  border-radius: 50%;
-  border: 2px solid var(--ink);
-  background: var(--signal);
+  border-radius: 0;
+  border: 1px solid var(--ink);
+  background: var(--paper-raised);
 }
 
-/* A range that moves a point in the user's own recording, not a generated one. */
-.range-source::-webkit-slider-thumb { background: var(--source); }
-.range-source::-moz-range-thumb { background: var(--source); }
+/* A range that moves a point in the user's own recording. Graphite handle. */
+.range-source::-webkit-slider-thumb { background: var(--ink); border-color: var(--ink); }
+.range-source::-moz-range-thumb { background: var(--ink); border-color: var(--ink); }
 
 .boundary-range {
   appearance: none;
@@ -275,9 +333,9 @@ input[type='checkbox']:disabled { opacity: 0.45; }
   width: 9px;
   height: 100%;
   border: none;
-  border-radius: 2px;
-  background: var(--source);
-  box-shadow: 0 0 0 1px oklch(0.06 0 0 / 0.9), 0 0 14px -2px var(--source);
+  border-radius: 0;
+  background: var(--source-lit);
+  box-shadow: 0 0 0 1px oklch(0.1 0 0 / 0.85);
   cursor: ew-resize;
 }
 .boundary-range::-moz-range-track { height: 100%; background: transparent; }
@@ -286,8 +344,8 @@ input[type='checkbox']:disabled { opacity: 0.45; }
   width: 9px;
   height: 100%;
   border: none;
-  border-radius: 2px;
-  background: var(--source);
+  border-radius: 0;
+  background: var(--source-lit);
   cursor: ew-resize;
 }
 
@@ -302,82 +360,80 @@ input[type='checkbox']:disabled { opacity: 0.45; }
   position: absolute;
   inset-block: 0;
   width: 25%;
-  background: var(--signal-hot);
+  background: var(--mark);
   animation: indeterminate-sweep 1.6s var(--ease-out) infinite;
 }
 
 @keyframes drawer-in {
-  from { transform: translateX(2rem); opacity: 0; }
+  from { transform: translateX(1.5rem); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
 }
-.drawer-in { animation: drawer-in 300ms var(--ease-out); }
+.drawer-in { animation: drawer-in 280ms var(--ease-out); }
 
-@keyframes scene-rise {
-  from { transform: translateY(14px) scale(0.985); opacity: 0; }
-  to { transform: translateY(0) scale(1); opacity: 1; }
+@keyframes row-in {
+  from { transform: translateY(9px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
-/* Cards settle in sequence, the way a cut assembles. Runs once, on mount. */
-.scene-rise { animation: scene-rise 520ms var(--ease-out) both; }
+/* Rows land in sequence, the way a sheet prints. Runs once, on mount. */
+.row-in { animation: row-in 420ms var(--ease-out) both; }
 
 @keyframes overlay-in {
-  from { transform: translateY(0.75rem) scale(0.985); opacity: 0; }
+  from { transform: translateY(0.6rem) scale(0.99); opacity: 0; }
   to { transform: translateY(0) scale(1); opacity: 1; }
 }
-.overlay-in { animation: overlay-in 240ms var(--ease-out); }
+.overlay-in { animation: overlay-in 200ms var(--ease-out); }
 
 @keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
-.scrim-in { animation: scrim-in 180ms linear; }
+.scrim-in { animation: scrim-in 160ms linear; }
 
 /* Iris: a shutter opening on a frame that has just become available. */
 @keyframes iris-in {
   from { clip-path: inset(46% 0 46% 0); opacity: 0; }
   to { clip-path: inset(0 0 0 0); opacity: 1; }
 }
-.iris-in { animation: iris-in 620ms var(--ease-out) both; }
+.iris-in { animation: iris-in 520ms var(--ease-out) both; }
 
 /* A single stroke drawing itself, used by the provenance trace. */
 @keyframes trace-draw { to { stroke-dashoffset: 0; } }
 .trace-draw {
   stroke-dasharray: var(--trace-len, 160);
   stroke-dashoffset: var(--trace-len, 160);
-  animation: trace-draw 900ms var(--ease-out) forwards;
+  animation: trace-draw 800ms var(--ease-out) forwards;
 }
 
-/* A playhead crossing a strip. The only looping motion on the page: it says the
-   cut is a timeline, and nothing else moves on its own. */
-@keyframes strip-scan {
-  0% { left: 0; opacity: 0; }
-  6% { opacity: 1; }
-  94% { opacity: 1; }
-  100% { left: 100%; opacity: 0; }
+/* A stamp landing. Used once per newly minted immutable record. */
+@keyframes stamp-down {
+  0% { transform: scale(1.5) rotate(-7deg); opacity: 0; }
+  55% { transform: scale(0.94) rotate(-2.5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-2.5deg); opacity: 1; }
 }
-.strip-scan { animation: strip-scan 9s linear infinite; }
+.stamp-down { animation: stamp-down 420ms var(--ease-tactile) both; }
 
 /* Anything the pipeline is working on right now breathes. */
 @keyframes live-pulse {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.55; }
+  50% { opacity: 0.5; }
 }
-.live-pulse { animation: live-pulse 1.7s ease-in-out infinite; }
+.live-pulse { animation: live-pulse 1.6s ease-in-out infinite; }
 
-/* Scroll-driven reveal on the marketing surface. Native timeline, no observer.
+/* Scroll-driven reveal on the bench. Native timeline, no observer.
    Without support the element simply starts visible. */
 .reveal { opacity: 1; }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .reveal {
-      animation: scene-rise linear both;
+      animation: row-in linear both;
       animation-timeline: view();
-      animation-range: entry 4% cover 26%;
+      animation-range: entry 3% cover 22%;
     }
   }
 }
 
-/* Route change: a cross dissolve with a hair of scale, like a projector cut. */
-::view-transition-old(root) { animation: dissolve-out 200ms var(--ease-out) both; }
-::view-transition-new(root) { animation: dissolve-in 340ms var(--ease-out) both; }
-@keyframes dissolve-out { to { opacity: 0; transform: scale(1.012); } }
-@keyframes dissolve-in { from { opacity: 0; transform: scale(0.994); } }
+/* Route change: a cross dissolve, like a projector cut. */
+::view-transition-old(root) { animation: dissolve-out 180ms var(--ease-out) both; }
+::view-transition-new(root) { animation: dissolve-in 300ms var(--ease-out) both; }
+@keyframes dissolve-out { to { opacity: 0; } }
+@keyframes dissolve-in { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -387,6 +443,5 @@ input[type='checkbox']:disabled { opacity: 0.45; }
     transition-duration: 0.01ms !important;
   }
   .progress-indeterminate::after { display: none; }
-  body::after { display: none; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }

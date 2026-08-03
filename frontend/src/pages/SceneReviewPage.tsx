@@ -105,7 +105,7 @@ export function SceneReviewPage() {
 
   if (!manifest && !busy) {
     return (
-      <div className="min-h-screen bg-[var(--bg)]">
+      <div className="min-h-screen bg-[var(--paper)]">
         <Header backTo="/new" />
         <EmptyState icon={<Film size={18} />} title="No scene plan yet" detail="Upload a recording and run analysis before reviewing scenes." />
       </div>
@@ -113,11 +113,11 @@ export function SceneReviewPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg)]">
+    <div className="min-h-screen bg-[var(--paper)]">
       <Header
         backTo="/new"
         title="Review scenes"
-        subtitle={manifest && <span className="meta text-[var(--faint)]">{scenes.length} scenes · {formatTime(totalDuration)}</span>}
+        subtitle={manifest && <span className="meta text-[var(--ink-faint)]">{scenes.length} scenes · {formatTime(totalDuration)}</span>}
         center={<RuntimeChip runtime={runtime} />}
         actions={<Button variant="primary" loading={busy} disabled={!manifest} onClick={saveAndGenerate}>Generate demo</Button>}
       />
@@ -131,19 +131,19 @@ export function SceneReviewPage() {
           <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div className="max-w-[62ch]">
               <p className="label mb-3">Step 2 of 3 · approve the structure</p>
-              <h1 className="display text-[clamp(1.8rem,4vw,2.7rem)] text-[var(--ink)]">Approve the structure before generation</h1>
-              <p className="mt-3 text-[13px] leading-6 text-[var(--muted)]">
+              <h1 className="display text-[clamp(1.7rem,3.6vw,2.5rem)] uppercase text-[var(--ink)]">Approve the structure before generation</h1>
+              <p className="mt-3 text-[13px] leading-6 text-[var(--ink-soft)]">
                 Set boundaries, titles, and narration now. Generation freezes the source range for every footage scene, though you can still trim inside it later.
               </p>
             </div>
             <div className="relative shrink-0">
               <Button onClick={() => setShowSteering((value) => !value)} aria-expanded={showSteering}><RefreshCw size={13} /> Regenerate plan</Button>
               {showSteering && (
-                <div className="overlay-in absolute right-0 top-10 z-30 w-[min(23rem,calc(100vw-2rem))] rounded border border-[var(--border-strong)] bg-[var(--panel)] p-3.5">
-                  <Field label="Steering note" hint="Optional">
+                <div className="overlay-in sheet absolute right-0 top-10 z-30 w-[min(23rem,calc(100vw-2rem))] p-3.5">
+                  <Field label="Steering note" hint="optional">
                     <textarea autoFocus className="control min-h-20 resize-none" value={steering} onChange={(event) => setSteering(event.target.value)} placeholder="Shorten the opening and spend more time on export." />
                   </Field>
-                  <p className="mt-2 text-[12px] leading-5 text-[var(--muted)]">Regenerating replaces every scene in this plan. Edits above are discarded.</p>
+                  <p className="mt-2 text-[12px] leading-5 text-[var(--ink-soft)]">Regenerating replaces every scene in this plan. Edits above are discarded.</p>
                   <div className="mt-3 flex justify-end gap-2">
                     <Button variant="ghost" onClick={() => setShowSteering(false)}>Cancel</Button>
                     <Button variant="primary" loading={busy} onClick={regeneratePlan}>Regenerate</Button>
@@ -155,8 +155,8 @@ export function SceneReviewPage() {
 
           <Panel
             title="Sampled footage"
-            aside={<span className="meta text-[var(--faint)]">{manifest.source ? `${formatTime(manifest.source.duration_s)} source` : 'No source'}</span>}
-            bodyClassName="p-3"
+            aside={<span className="meta text-[var(--ink-faint)]">{manifest.source ? `${formatTime(manifest.source.duration_s)} source` : 'No source'}</span>}
+            bodyClassName="on-plate bg-[var(--plate-deep)] p-3"
             className="mb-8"
           >
             {framesLoading ? (
@@ -164,9 +164,9 @@ export function SceneReviewPage() {
                 {Array.from({ length: 12 }, (_, index) => <Skeleton key={index} className="h-16 flex-1" />)}
               </div>
             ) : framesError && runtime.label !== 'FIXTURE' ? (
-              <p className="px-1 py-6 text-center text-[13px] text-[var(--error)]">{framesError}</p>
+              <p className="px-1 py-6 text-center text-[13px] text-[var(--fail)]">{framesError}</p>
             ) : frames.length === 0 ? (
-              <p className="px-1 py-6 text-center text-[13px] text-[var(--muted)]">No frames were sampled from this recording.</p>
+              <p className="px-1 py-6 text-center text-[13px] text-[var(--ink-soft)]">No frames were sampled from this recording.</p>
             ) : (
               <div className="scrollbar-thin overflow-x-auto">
                 <div className="relative min-w-[760px]">
@@ -174,9 +174,9 @@ export function SceneReviewPage() {
                     {frames.map((frame, index) => {
                       const owning = scenes.find((scene) => scene.kind === 'footage' && scene.recording_in_s !== undefined && scene.recording_out_s !== undefined && frame.t_s >= scene.recording_in_s && frame.t_s <= scene.recording_out_s);
                       return (
-                        <div key={index} className={`media-void relative h-16 flex-1 overflow-hidden rounded-sm border ${owning ? 'border-[var(--primary)]/60' : 'border-[var(--border)]'}`}>
+                        <div key={index} className={`gate relative h-16 flex-1 overflow-hidden ${owning ? 'shadow-[inset_0_0_0_2px_var(--source-lit)]' : 'opacity-55'}`}>
                           {frame.url && <img src={frame.url} alt={`Frame at ${formatTime(frame.t_s)}`} className="h-full w-full object-cover" />}
-                          <span className="meta absolute bottom-0.5 left-0.5 rounded-sm bg-black/75 px-1 text-[var(--muted)]">{formatTime(frame.t_s)}</span>
+                          <span className="meta absolute bottom-0.5 left-0.5 bg-black/80 px-1 text-[var(--plate-soft)]">{formatTime(frame.t_s)}</span>
                         </div>
                       );
                     })}
@@ -194,31 +194,31 @@ export function SceneReviewPage() {
                     )))}
                   </div>
                 </div>
-                <p className="mt-2.5 text-[12px] text-[var(--faint)]">Drag a handle to move a footage boundary. Handles snap to 0.5 seconds.</p>
+                <p className="mt-2.5 text-[12px] text-[var(--plate-faint)]">Drag a handle to move a footage boundary. Handles snap to 0.5 seconds.</p>
               </div>
             )}
           </Panel>
 
-          <div className="space-y-2" role="list" aria-label="Proposed scenes">
+          <div className="border-b border-[var(--ink)]" role="list" aria-label="Proposed scenes">
             {scenes.map((scene, index) => (
               <article
                 key={scene.scene_id}
                 role="listitem"
-                className="scene-rise grid gap-4 rounded border border-[var(--border)] bg-[var(--surface)] p-4 transition-colors hover:border-[var(--border-strong)] lg:grid-cols-[1fr_1.2fr]"
+                className="row-in grid gap-4 border-t border-[var(--rule)] bg-[var(--paper-raised)] px-4 py-4 transition-colors hover:bg-[var(--paper-sunk)] lg:grid-cols-[1fr_1.2fr]"
                 style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
               >
                 <div className="space-y-3">
                   <div className="flex items-center gap-3">
-                    <span className="slate text-[30px] leading-none text-[var(--border-strong)]">{String(index + 1).padStart(2, '0')}</span>
-                    <Badge tone={scene.kind === 'footage' ? 'success' : 'accent'}>{sceneKindLabel[scene.kind]}</Badge>
-                    <span className="meta ml-auto text-[var(--muted)]">{scene.target_duration_s.toFixed(1)}s</span>
+                    <span className="slate text-[30px] leading-none text-[var(--ink-faint)]">{String(index + 1).padStart(2, '0')}</span>
+                    <Badge tone={scene.kind === 'footage' ? 'neutral' : 'accent'}>{sceneKindLabel[scene.kind]}</Badge>
+                    <span className="meta ml-auto text-[var(--ink-soft)]">{scene.target_duration_s.toFixed(1)}s</span>
                   </div>
                   <TextInput maxLength={120} value={scene.title} aria-label={`Title of scene ${index + 1}`} onChange={(event) => updateScene(scene.scene_id, (current) => ({ ...current, title: event.target.value }))} />
                   {scene.kind === 'footage' && scene.recording_in_s !== undefined && scene.recording_out_s !== undefined && (
-                    <div className="rounded border border-[var(--border)] bg-[var(--bg)] p-3">
+                    <div className="bg-[var(--paper-sunk)] p-3">
                       <div className="mb-3 flex justify-between">
-                        <span className="meta text-[var(--muted)]">In {formatTime(scene.recording_in_s)}</span>
-                        <span className="meta text-[var(--muted)]">Out {formatTime(scene.recording_out_s)}</span>
+                        <span className="meta text-[var(--ink-soft)]">In {formatTime(scene.recording_in_s)}</span>
+                        <span className="meta text-[var(--ink-soft)]">Out {formatTime(scene.recording_out_s)}</span>
                       </div>
                       <div className="space-y-3">
                         <input
@@ -235,7 +235,7 @@ export function SceneReviewPage() {
                     </div>
                   )}
                   {scene.kind === 'footage' && scene.background && (
-                    <label className="flex items-center justify-between gap-3 text-[12px] text-[var(--muted)]">
+                    <label className="flex items-center justify-between gap-3 text-[12px] text-[var(--ink-soft)]">
                       Generate an environment behind this footage
                       <input type="checkbox" checked={scene.background.enabled} onChange={(event) => updateScene(scene.scene_id, (current) => ({ ...current, background: current.background ? { ...current.background, enabled: event.target.checked } : null }))} />
                     </label>
@@ -248,8 +248,8 @@ export function SceneReviewPage() {
             ))}
           </div>
 
-          <div className="mt-6 flex flex-col items-start justify-between gap-4 border-t border-[var(--border)] pt-5 sm:flex-row sm:items-center">
-            <p className="max-w-[62ch] text-[12px] leading-5 text-[var(--muted)]">
+          <div className="mt-6 flex flex-col items-start justify-between gap-4 border-t border-[var(--rule)] pt-5 sm:flex-row sm:items-center">
+            <p className="max-w-[62ch] text-[12px] leading-5 text-[var(--ink-soft)]">
               Generating writes an immutable version for every scene, each with its own provenance record.
             </p>
             <Button variant="primary" loading={busy} onClick={saveAndGenerate}>Generate demo</Button>
