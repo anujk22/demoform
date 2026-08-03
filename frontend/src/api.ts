@@ -2,12 +2,23 @@ import { developmentManifest, developmentStatus, fixtureCommentPlan } from './fi
 import type {
   CommentPlan,
   Manifest,
+  NativeProvenance,
   ProjectSettings,
   ProjectStatus,
-  ProvenanceSummary,
   FrameSample,
   Track,
 } from './types';
+
+/** Backend runtime disclosure, read from /api/health. */
+export interface RuntimeHealth {
+  status: string;
+  storage: 'local' | 'b2';
+  runtime_mode: 'demo' | 'b2_only' | 'single_provider' | 'full';
+  demo_mode: boolean;
+  max_external_spend_usd: number;
+  /** Present only once the backend reports its provenance retention window. */
+  provenance_retention_days?: number;
+}
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
@@ -51,6 +62,7 @@ function extractMutation(value: Manifest | MutationResult): MutationResult {
 }
 
 export interface DemoformApi {
+  health(): Promise<RuntimeHealth>;
   createProject(input: { title?: string; prompt: string; footage_notes: string }): Promise<{ project_id: string; project_url: string }>;
   uploadSource(projectId: string, file: File): Promise<void>;
   analyze(projectId: string, steering?: string): Promise<Manifest>;
@@ -71,10 +83,14 @@ export interface DemoformApi {
   updateSettings(projectId: string, settings: Partial<ProjectSettings>): Promise<MutationResult>;
   exportProject(projectId: string): Promise<{ job_id: string }>;
   sign(key: string): Promise<{ url: string; expires_in: number }>;
-  provenance(key: string): Promise<ProvenanceSummary>;
+  provenance(key: string): Promise<NativeProvenance>;
 }
 
 class HttpApi implements DemoformApi {
+  health() {
+    return request<RuntimeHealth>('/api/health');
+  }
+
   createProject(input: { title?: string; prompt: string; footage_notes: string }) {
     return request<{ project_id: string; project_url: string }>('/api/projects', { method: 'POST', body: JSON.stringify(input) });
   }
@@ -226,7 +242,7 @@ class HttpApi implements DemoformApi {
     const { url } = await request<{ url: string }>(`/api/assets/sign?key=${encodeURIComponent(key)}`);
     const response = await fetch(url);
     if (!response.ok) throw new ApiError(response.status, 'Could not open provenance manifest');
-    return response.json() as Promise<ProvenanceSummary>;
+    return response.json() as Promise<NativeProvenance>;
   }
 }
 
@@ -234,6 +250,9 @@ let fixtureManifest = structuredClone(developmentManifest);
 let fixtureStatus = structuredClone(developmentStatus);
 
 const fixtureApi: DemoformApi = {
+  async health() {
+    return { status: 'ok', storage: 'local', runtime_mode: 'demo', demo_mode: true, max_external_spend_usd: 0 } as const;
+  },
   async createProject() { return { project_id: developmentManifest.project_id, project_url: `/projects/${developmentManifest.project_id}` }; },
   async uploadSource() {},
   async analyze(_id, steering) {
@@ -308,13 +327,28 @@ const fixtureApi: DemoformApi = {
   async sign() { return { url: '', expires_in: 86400 }; },
   async provenance() {
     return {
-      provider: 'development-fixture',
-      model: 'development-fixture',
-      prompt: 'No provider call was made. This record exists only to exercise the development UI.',
-      generation_mode: 'fixture',
-      reported_cost_usd: 0,
-      created_at: '2026-08-01T12:00:00Z',
-      run_id: 'fixture-only',
+      schema_version: '1.5',
+      run: {
+        run_id: 'fixture-only',
+        parent_run_id: null,
+        name: 'demoform-development-fixture',
+        status: 'completed',
+        completed_at: '2026-08-01T12:00:00Z',
+        steps: [{
+          step_id: 'fixture-only',
+          provider: 'demoform-development-fixture',
+          model: 'deterministic-local-v1',
+          step_type: 'generate',
+          status: 'succeeded',
+          retries: 0,
+          cost_usd: 0,
+          completed_at: '2026-08-01T12:00:00Z',
+          prompt: 'No provider call was made. This record exists only to exercise the development UI.',
+          assets: [{ sha256: '0'.repeat(64), size_bytes: 0, media_type: 'application/json' }],
+          metadata: { development_fixture: true },
+        }],
+      },
+      canonical_hash: '0'.repeat(64),
     };
   },
 };

@@ -31,17 +31,46 @@ export interface ProvenanceRef {
   parent_run_id?: string | null;
 }
 
-export interface ProvenanceSummary {
-  provider: string;
-  model?: string;
-  prompt?: string;
-  input_hash?: string;
-  output_hash?: string;
-  created_at?: string;
-  reported_cost_usd?: number | null;
-  generation_mode?: GenerationMode;
-  run_id?: string;
-  parent_run_id?: string;
+/** A step inside a stored native Genblaze run manifest. */
+export interface NativeProvenanceStep {
+  step_id: string;
+  provider?: string;
+  model?: string | null;
+  model_version?: string | null;
+  step_type?: string;
+  modality?: string;
+  prompt?: string | null;
+  status?: string;
+  retries?: number;
+  cost_usd?: number | null;
+  error?: string | null;
+  started_at?: string;
+  completed_at?: string;
+  assets?: Array<{ asset_id?: string; media_type?: string; sha256?: string; size_bytes?: number }>;
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * The provenance manifest exactly as Genblaze wrote it to storage. Demoform
+ * reads this record, it never rewrites it, so every field is optional here.
+ */
+export interface NativeProvenance {
+  schema_version?: string;
+  run?: {
+    run_id?: string;
+    parent_run_id?: string | null;
+    name?: string;
+    status?: string;
+    created_at?: string;
+    completed_at?: string;
+    steps?: NativeProvenanceStep[];
+    metadata?: Record<string, unknown>;
+  };
+  canonical_hash?: string;
+  manifest_uri?: string | null;
+  signature?: string | null;
+  /** Written only when the storage backend reports Object Lock retention. */
+  retention?: { mode?: string; retain_until?: string; days?: number } | null;
 }
 
 export interface AssetCost {
@@ -234,4 +263,70 @@ export const formatTime = (seconds: number): string => {
   const minutes = Math.floor(safe / 60);
   const remainder = Math.floor(safe % 60);
   return `${minutes}:${remainder.toString().padStart(2, '0')}`;
+};
+
+export const sceneKindLabel: Record<SceneKind, string> = {
+  intro: 'Intro card',
+  footage: 'Product footage',
+  broll: 'Generated b-roll',
+  outro: 'Outro card',
+};
+
+export interface ProvenanceFacts {
+  runId?: string;
+  parentRunId?: string;
+  stepId?: string;
+  provider?: string;
+  model?: string;
+  /** Total provider calls for this step: the first call plus any retries. */
+  attempts?: number;
+  status?: string;
+  outputSha256?: string;
+  outputBytes?: number;
+  costUsd?: number | null;
+  completedAt?: string;
+  prompt?: string;
+  canonicalHash?: string;
+  /** Undefined when the stored manifest does not record a retention policy. */
+  retention?: string;
+  isFixture: boolean;
+}
+
+/**
+ * Reduce a stored Genblaze run manifest to the fields a reviewer needs. Prefers
+ * the step the asset points at, because one run can carry several steps.
+ */
+export const provenanceFacts = (native: NativeProvenance | null | undefined, stepId?: string): ProvenanceFacts | null => {
+  if (!native) return null;
+  const steps = native.run?.steps ?? [];
+  const step = steps.find((item) => item.step_id === stepId) ?? steps.at(-1);
+  const asset = step?.assets?.at(-1);
+  const retention = native.retention;
+  const fixtureMarker = `${step?.provider ?? ''} ${step?.model ?? ''}`.toLowerCase();
+  return {
+    runId: native.run?.run_id,
+    parentRunId: native.run?.parent_run_id ?? undefined,
+    stepId: step?.step_id,
+    provider: step?.provider,
+    model: step?.model ?? step?.model_version ?? undefined,
+    attempts: step ? (step.retries ?? 0) + 1 : undefined,
+    status: step?.status ?? native.run?.status,
+    outputSha256: asset?.sha256,
+    outputBytes: asset?.size_bytes,
+    costUsd: step?.cost_usd ?? null,
+    completedAt: step?.completed_at ?? native.run?.completed_at,
+    prompt: step?.prompt ?? undefined,
+    canonicalHash: native.canonical_hash,
+    retention: retention?.retain_until
+      ? `${retention.mode ?? 'locked'} until ${new Date(retention.retain_until).toLocaleDateString()}`
+      : retention?.days !== undefined ? `${retention.days} days` : undefined,
+    isFixture: fixtureMarker.includes('fixture') || step?.metadata?.development_fixture === true,
+  };
+};
+
+export const formatBytes = (bytes?: number): string | undefined => {
+  if (bytes === undefined) return undefined;
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 };
