@@ -1,5 +1,5 @@
 const path = require('node:path');
-const packager = require('@electron/packager');
+const { packager } = require('@electron/packager');
 
 const desktopRoot = __dirname;
 const repositoryRoot = path.resolve(desktopRoot, '..');
