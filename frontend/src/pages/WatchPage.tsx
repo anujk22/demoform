@@ -1,15 +1,19 @@
-import { Download, Film, Share2 } from 'lucide-react';
+import { Check, Download, Film, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useParams } from '../router';
 import { api } from '../api';
-import { Button, EmptyState, ErrorBanner, Header } from '../components/ui';
+import { Button, EmptyState, ErrorBanner, Header, Notice, Skeleton } from '../components/ui';
+import { Atmosphere } from '../components/atmosphere';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useSignedUrl } from '../hooks/useSignedUrl';
-import type { Manifest } from '../types';
+import { activeScenes, formatTime, projectDuration, sceneDuration, type Manifest } from '../types';
 
 export function WatchPage() {
   const { id = '' } = useParams();
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  useDocumentTitle(manifest?.title);
 
   useEffect(() => {
     api.manifest(id).then(setManifest).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Video could not be loaded.'));
@@ -17,33 +21,109 @@ export function WatchPage() {
 
   const final = manifest?.final_renders.at(-1);
   const { url, error: signingError } = useSignedUrl(final?.b2_key);
+  const isFixture = manifest?.source?.development_fixture === true;
 
-  if (error) return <div className="min-h-screen"><Header /><ErrorBanner message={error} /><EmptyState icon={<Film />} title="Video unavailable" detail="The share link may be invalid or the project has not been exported yet." /></div>;
+  const copyLink = () => {
+    void navigator.clipboard.writeText(window.location.href).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)]">
+        <Header />
+        <EmptyState
+          icon={<Film size={18} />}
+          title="Video unavailable"
+          detail="This share link may be invalid, or the project has not been exported yet."
+        />
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-[var(--bg)]">
+    <div className="flex min-h-screen flex-col bg-[var(--bg)]">
       <Header />
       {signingError && <ErrorBanner message={signingError} />}
-      <main className="mx-auto max-w-6xl px-5 py-10 md:px-8 md:py-16">
-        <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]">{manifest?.title ?? 'Loading video...'}</h1>
-            {final && <p className="mt-2 text-sm text-[var(--muted)]">1080p / 30fps / Export v{final.v}</p>}
-          </div>
-          <div className="flex gap-2">
-            <Button onClick={() => void navigator.clipboard.writeText(window.location.href)}><Share2 size={14} /> Copy share link</Button>
-            {url && <a href={url} download><Button variant="primary"><Download size={14} /> Download MP4</Button></a>}
-          </div>
-        </div>
-        <div className="overflow-hidden rounded-xl border border-[var(--border-strong)] bg-black shadow-2xl shadow-black/40">
-          {url ? <video src={url} controls autoPlay={false} className="aspect-video w-full" /> : (
-            <div className="checker flex aspect-video items-center justify-center text-sm text-[var(--muted)]">
-              {manifest?.source?.development_fixture ? 'Development fixture has no playable media.' : final ? 'Signing video from B2...' : 'This project has not been exported yet.'}
+      {isFixture && <Notice title="Fixture data">This is a development fixture project, not an exported demo.</Notice>}
+
+      {/* Cinema. The player is the only lit object in the room. */}
+      <section className="relative isolate flex-1 overflow-hidden">
+        <Atmosphere className="-z-10" energy={0.5} />
+
+        <main className="mx-auto max-w-6xl px-4 py-10 md:px-6 md:py-14">
+          <div className="mb-6 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div className="min-w-0">
+              <p className="label mb-3">Exported cut</p>
+              {manifest ? (
+                <h1 className="display truncate text-[clamp(1.8rem,4vw,2.9rem)] text-[var(--ink)]">{manifest.title}</h1>
+              ) : (
+                <Skeleton className="h-9 w-72" />
+              )}
+              <p className="meta mt-3 text-[var(--muted)]">
+                {final && manifest
+                  ? `${final.resolution} · ${final.fps} FPS · ${formatTime(projectDuration(manifest))} · EXPORT V${final.v}`
+                  : manifest ? 'Not exported yet' : 'Loading'}
+              </p>
             </div>
-          )}
-        </div>
-        {manifest?.source?.development_fixture && <p className="mt-4 rounded-lg border border-[var(--warning)]/30 bg-[var(--warning-soft)] px-4 py-3 text-xs text-[var(--warning)]">Development fixture only. This is not the final seeded judge workspace.</p>}
-      </main>
+            <div className="flex shrink-0 gap-2">
+              <Button className="h-9" onClick={copyLink}>
+                {copied ? <><Check size={14} className="text-[var(--source)]" /> Link copied</> : <><Share2 size={14} /> Copy share link</>}
+              </Button>
+              {url && <a href={url} download><Button variant="primary" className="h-9"><Download size={14} /> Download MP4</Button></a>}
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded border border-[var(--border-strong)] bg-black shadow-[0_40px_120px_-40px_var(--signal)]">
+            {url ? (
+              <video src={url} controls className="iris-in aspect-video w-full" />
+            ) : (
+              <div className="media-void flex aspect-video flex-col items-center justify-center gap-3 text-center">
+                <Film size={22} className="text-[var(--faint)]" />
+                <p className="text-[13px] text-[var(--muted)]">
+                  {isFixture ? 'Fixture projects have no playable media' : final ? 'Signing the video URL' : 'This project has not been exported yet'}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* What the viewer is watching, in the product's own strip language. */}
+          {manifest && <SceneRibbon manifest={manifest} />}
+        </main>
+      </section>
+    </div>
+  );
+}
+
+function SceneRibbon({ manifest }: { manifest: Manifest }) {
+  const scenes = activeScenes(manifest);
+  if (!scenes.length) return null;
+  return (
+    <div className="mt-6">
+      <div className="mb-2 flex items-baseline justify-between">
+        <span className="label">Scenes in this cut</span>
+        <span className="meta text-[var(--faint)]">{scenes.length} scenes</span>
+      </div>
+      <div className="flex gap-px overflow-hidden rounded border border-[var(--border)]">
+        {scenes.map((scene, index) => (
+          <div
+            key={scene.scene_id}
+            title={`${scene.title} · ${sceneDuration(scene).toFixed(1)}s`}
+            className="group relative h-9 min-w-0 bg-[var(--surface)] transition-colors hover:bg-[var(--panel)]"
+            style={{ flex: `${sceneDuration(scene)} 1 0` }}
+          >
+            <span className="meta absolute left-1.5 top-1/2 -translate-y-1/2 text-[var(--faint)] transition-colors group-hover:text-[var(--ink)]">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <span
+              className="absolute inset-x-0 bottom-0 h-[3px]"
+              style={{ background: scene.kind === 'footage' ? 'var(--source)' : 'var(--signal)' }}
+            />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

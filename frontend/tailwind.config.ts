@@ -6,6 +6,8 @@ export default {
     extend: {
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['Archivo', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        slate: ['Archivo', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['SFMono-Regular', 'Consolas', 'Liberation Mono', 'monospace'],
       },
     },

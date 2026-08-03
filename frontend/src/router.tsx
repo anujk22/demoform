@@ -1,4 +1,5 @@
 import { createContext, type AnchorHTMLAttributes, type PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 interface RouterValue {
   pathname: string;
@@ -17,10 +18,15 @@ export function BrowserRouter({ children }: PropsWithChildren) {
   }, []);
 
   const navigate = useCallback((to: string, options?: { replace?: boolean }) => {
-    if (options?.replace) window.history.replaceState(null, '', to);
-    else window.history.pushState(null, '', to);
-    setPathname(window.location.pathname);
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    const commit = () => {
+      if (options?.replace) window.history.replaceState(null, '', to);
+      else window.history.pushState(null, '', to);
+      flushSync(() => setPathname(window.location.pathname));
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    };
+    /* Routes cross-dissolve where the browser can do it. Styled in index.css. */
+    if (document.startViewTransition) document.startViewTransition(commit);
+    else commit();
   }, []);
 
   const value = useMemo(() => ({ pathname, navigate }), [pathname, navigate]);
