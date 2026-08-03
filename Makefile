@@ -1,4 +1,4 @@
-.PHONY: install test backend-check frontend-check contracts-check dev-fixture verify-final-sample provider-preflight storage-preflight prove-real-tts seed up down logs
+.PHONY: install test backend-check frontend-check contracts-check dev-fixture verify-final-sample provider-preflight storage-preflight prove-real-tts seed sidecar up down logs
 
 PYTHON ?= python3.11
 BACKEND_VENV := $(CURDIR)/backend/.venv
@@ -41,6 +41,9 @@ prove-real-tts:
 
 seed: verify-final-sample provider-preflight storage-preflight
 	$(BACKEND_PYTHON) -m app.seed
+
+sidecar:
+	./packaging/build_sidecar.sh
 
 up:
 	docker compose up -d --build

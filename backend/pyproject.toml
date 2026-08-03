@@ -34,6 +34,7 @@ dev = [
 ]
 
 [project.scripts]
+demoform-sidecar = "app.cli:main"
 demoform-api = "app.main:run"
 demoform-worker = "app.worker:run"
 demoform-preflight = "app.preflight:main"

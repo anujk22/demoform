@@ -4,7 +4,7 @@ from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import SecretStr, field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
@@ -27,12 +27,19 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     runtime_mode: RuntimeMode | None = None
+    packaged_mode: bool = False
     api_host: str = "127.0.0.1"
-    api_port: int = 8000
+    api_port: int = 0
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
 
     sqlite_path: Path = Path("backend/data/demoform.db")
     local_storage_path: Path = Path("backend/data/objects")
+    temp_root: Path = Path("backend/data/tmp")
+    log_root: Path = Path("backend/data/logs")
+    bootstrap_root: Path = Path("backend/data/bootstrap")
+    frontend_dist_path: Path = REPOSITORY_ROOT / "frontend/dist"
+    launch_id: str | None = None
+    launch_token: SecretStr | None = None
     use_local_storage: bool = True
 
     b2_bucket: str | None = None
@@ -107,6 +114,30 @@ class Settings(BaseSettings):
             raise ValueError("media binary paths must be absolute")
         return value
 
+    @model_validator(mode="after")
+    def validate_packaged_runtime(self) -> Settings:
+        if not self.packaged_mode:
+            return self
+        paths = {
+            "SQLITE_PATH": self.sqlite_path,
+            "LOCAL_STORAGE_PATH": self.local_storage_path,
+            "TEMP_ROOT": self.temp_root,
+            "LOG_ROOT": self.log_root,
+            "BOOTSTRAP_ROOT": self.bootstrap_root,
+            "FRONTEND_DIST_PATH": self.frontend_dist_path,
+            "MUSIC_PATH": self.music_path,
+        }
+        relative = [name for name, path in paths.items() if not path.is_absolute()]
+        if relative:
+            raise ValueError("packaged paths must be absolute: " + ", ".join(relative))
+        if self.api_host != "127.0.0.1":
+            raise ValueError("packaged API must bind 127.0.0.1")
+        if self.api_port != 0:
+            raise ValueError("packaged API must request an ephemeral port")
+        if not self.launch_id or self.launch_token is None:
+            raise ValueError("packaged runtime requires LAUNCH_ID and LAUNCH_TOKEN")
+        return self
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [item.strip() for item in self.cors_origins.split(",") if item.strip()]
@@ -132,6 +163,9 @@ class Settings(BaseSettings):
     def ensure_local_directories(self) -> None:
         self.sqlite_path.parent.mkdir(parents=True, exist_ok=True)
         self.local_storage_path.mkdir(parents=True, exist_ok=True)
+        self.temp_root.mkdir(parents=True, exist_ok=True)
+        self.log_root.mkdir(parents=True, exist_ok=True)
+        self.bootstrap_root.mkdir(parents=True, exist_ok=True)
 
 
 @lru_cache(maxsize=1)

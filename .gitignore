@@ -43,6 +43,8 @@ generated-media/
 *.tmp
 frontend/node_modules/
 frontend/dist/
+packaging/build/
+packaging/dist/
 coverage/
 
 # The final judge recording is supplied by a human and may be large/private.

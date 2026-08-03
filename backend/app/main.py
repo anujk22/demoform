@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import hmac
+import json
 import logging
+import os
 import re
 import secrets
+import socket
 import tempfile
 from pathlib import Path
 from typing import Annotated, Any
@@ -11,7 +15,7 @@ import uvicorn
 from fastapi import Cookie, FastAPI, File, Form, Query, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -47,6 +51,31 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def packaged_runtime_guard(request: Request, call_next: Any) -> Response:
+    if not settings.packaged_mode:
+        return await call_next(request)
+    if request.url.hostname != "127.0.0.1":
+        return JSONResponse(status_code=400, content={"detail": "Invalid desktop host."})
+    if request.url.path in {"/api/health", "/api/health/live"}:
+        return await call_next(request)
+    expected = settings.launch_token.get_secret_value() if settings.launch_token else ""
+    supplied = request.query_params.get("bootstrap", "")
+    if request.url.path == "/" and supplied and hmac.compare_digest(supplied, expected):
+        response = RedirectResponse(url="/", status_code=302)
+        response.set_cookie(
+            "demoform_desktop",
+            expected,
+            httponly=True,
+            samesite="strict",
+        )
+        return response
+    session = request.cookies.get("demoform_desktop", "")
+    if not expected or not hmac.compare_digest(session, expected):
+        return JSONResponse(status_code=401, content={"detail": "Desktop session required."})
+    return await call_next(request)
 
 
 @app.exception_handler(DemoformError)
@@ -465,9 +494,61 @@ def watch(project_id: str) -> dict[str, Any]:
     }
 
 
+@app.get("/{full_path:path}", include_in_schema=False)
+def packaged_frontend(full_path: str) -> FileResponse:
+    if not settings.packaged_mode:
+        raise NotFoundError("frontend serving is disabled")
+    root = settings.frontend_dist_path.resolve()
+    requested = (root / full_path).resolve()
+    try:
+        requested.relative_to(root)
+    except ValueError as exc:
+        raise NotFoundError("frontend asset is outside the distribution") from exc
+    if full_path and requested.is_file():
+        return FileResponse(requested)
+    index = root / "index.html"
+    if not index.is_file():
+        raise NotFoundError("frontend distribution is missing")
+    return FileResponse(index)
+
+
+def _write_bootstrap_file(port: int) -> None:
+    if not settings.packaged_mode or not settings.launch_id:
+        return
+    payload = {
+        "launch_id": settings.launch_id,
+        "launch_token": settings.launch_token.get_secret_value() if settings.launch_token else "",
+        "pid": os.getpid(),
+        "port": port,
+        "schema_version": 1,
+    }
+    target = settings.bootstrap_root / f"{settings.launch_id}.json"
+    with tempfile.NamedTemporaryFile(
+        "w", dir=settings.bootstrap_root, prefix=f".{settings.launch_id}.", delete=False
+    ) as handle:
+        json.dump(payload, handle)
+        handle.flush()
+        os.fsync(handle.fileno())
+        temporary = Path(handle.name)
+    temporary.chmod(0o600)
+    temporary.replace(target)
+
+
 def run() -> None:
     service = get_service()
-    uvicorn.run("app.main:app", host=service.settings.api_host, port=service.settings.api_port)
+    server = uvicorn.Server(
+        uvicorn.Config(app, host=service.settings.api_host, port=service.settings.api_port)
+    )
+    if service.settings.api_port != 0:
+        server.run()
+        return
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind((service.settings.api_host, 0))
+    listener.listen(2048)
+    port = int(listener.getsockname()[1])
+    _write_bootstrap_file(port)
+    server.run(sockets=[listener])
 
 
 if __name__ == "__main__":
