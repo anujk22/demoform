@@ -773,10 +773,12 @@ function VisualCard({ scene, index, projectId, disabled, onActivate, onProvenanc
         </div>
         <div className="mt-auto flex gap-1.5">
           <VersionSelect asset={asset} label={`Active ${isRecording ? 'environment' : 'visual'} version for ${scene.title}`} onChange={(v) => onActivate(v, isRecording ? 'background' : 'visual')} />
+          {/* Quiet until used. Vermilion marks generated material, so spending
+              it on every control would cost the mark its meaning. */}
           <IconButton
             disabled={disabled}
             label={`Regenerate visual for ${scene.title}`}
-            className="bg-[var(--mark)] text-white hover:bg-[var(--mark-lit)] hover:text-white"
+            className="text-[var(--plate-soft)] shadow-[inset_0_0_0_1px_var(--plate-rule)] hover:bg-[var(--mark)] hover:text-white"
             onClick={onRegenerate}
           >
             <RefreshCw size={11} />
@@ -820,7 +822,9 @@ function VoiceCard({ scene, disabled, onActivate, onProvenance, onRegenerate }: 
         <IconButton
           label={dirty ? `Regenerate ${scene.title} with the edited script` : `Regenerate voiceover for ${scene.title}`}
           disabled={disabled}
-          className={`bg-[var(--mark)] text-white hover:bg-[var(--mark-lit)] hover:text-white ${dirty ? 'ring-2 ring-[var(--mark-lit)]' : ''}`}
+          className={dirty
+            ? 'bg-[var(--mark)] text-white hover:bg-[var(--mark-lit)] hover:text-white'
+            : 'text-[var(--plate-soft)] shadow-[inset_0_0_0_1px_var(--plate-rule)] hover:bg-[var(--mark)] hover:text-white'}
           onClick={() => onRegenerate(script, current?.voice ?? voices[0] ?? 'Narrator A')}
         >
           <RefreshCw size={11} />
