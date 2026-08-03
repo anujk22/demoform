@@ -132,7 +132,9 @@ async function launch() {
     minWidth: 1080,
     minHeight: 720,
     show: false,
-    backgroundColor: '#131313',
+    backgroundColor: '#080808',
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 14, y: 14 },
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -144,8 +146,22 @@ async function launch() {
     if (!url.startsWith(origin)) event.preventDefault();
   });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  window.once('ready-to-show', () => window.show());
   await window.loadURL(`${origin}/?bootstrap=${encodeURIComponent(launchToken)}`);
+  await window.webContents.insertCSS(`
+    body { padding-top: 32px; }
+    body::before {
+      -webkit-app-region: drag;
+      background: var(--bg);
+      content: '';
+      height: 32px;
+      left: 0;
+      position: fixed;
+      right: 0;
+      top: 0;
+      z-index: 2147483647;
+    }
+  `);
+  window.show();
 }
 
 if (!app.requestSingleInstanceLock()) {
